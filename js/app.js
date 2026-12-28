@@ -36,6 +36,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const clearFiltersButton = document.getElementById("clearFilters");
 
     const exportBackupButton = document.getElementById("exportBackup");
+    const cleanMediaButton = document.getElementById("cleanMedia");
     const importBackupButton = document.getElementById("importBackup");
     const importBackupFileInput = document.getElementById("importBackupFile");
 
@@ -1144,7 +1145,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             await renderRecipes({ refreshDb: true });
             replaceHistory({ page: "home" });
             showPage("home");
-            showToast("Recept je obrisan.", "info");
+            showToast("Recept je obrisan zajedno sa slikama i videom.", "info");
         });
         actions.appendChild(deleteButton);
 
@@ -1650,6 +1651,36 @@ document.addEventListener("DOMContentLoaded", async () => {
         } catch (error) {
             console.error("Greška pri izvozu bekapa:", error);
             showToast("Nije moguće izvesti bekap.", "error");
+        }
+    });
+
+    // Briše sa Drive-a fajlove koje nijedan recept ne koristi
+    // (na primer duple slike od više uvoza).
+    cleanMediaButton?.addEventListener("click", async () => {
+        if (cleanMediaButton.disabled) return;
+        cleanMediaButton.disabled = true;
+
+        try {
+            const unused = await getUnusedMediaFiles();
+
+            if (!unused.length) {
+                showToast("Na Drive-u nema nekorišćenih slika ni videa.", "info");
+                return;
+            }
+
+            const confirmed = await showConfirm(
+                `Na Drive-u ima ${unused.length} fajlova koje nijedan recept ne koristi. Da li da ih obrišem?`
+            );
+            if (!confirmed) return;
+
+            showToast("Brišem nekorišćene fajlove...", "info");
+            const removed = await trashDriveFiles(unused.map(file => file.id));
+            showToast(`Obrisano fajlova: ${removed}. Nalaze se u korpi na Drive-u.`, "success");
+        } catch (error) {
+            console.error("Greška pri brisanju nekorišćenih fajlova:", error);
+            showToast("Brisanje nekorišćenih fajlova nije uspelo.", "error");
+        } finally {
+            cleanMediaButton.disabled = false;
         }
     });
 
