@@ -1,20 +1,217 @@
-// Podaci se čuvaju u fajlu data/kuvar.json, a mediji u folderu media/.
-// Fajlove upisuje mali server iz server.js.
+// Podaci (kuvar.json) i mediji (slike, video) čuvaju se u Google Drive-u,
+// u folderu "Moj kuvar". Sajt ne koristi server: pristup ide preko Google prijave.
 
-const API_DATA = "api/data";
-const API_MEDIA = "api/media";
+const GOOGLE_CLIENT_ID = "845322503015-ln6jbgifj678i0hrseace8j73ahpfipu.apps.googleusercontent.com";
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const DRIVE_FOLDER_NAME = "Moj kuvar";
+const DRIVE_DATA_NAME = "kuvar.json";
+const DRIVE_FILES_API = "https://www.googleapis.com/drive/v3/files";
+const DRIVE_UPLOAD_API = "https://www.googleapis.com/upload/drive/v3/files";
+const FOLDER_MIME = "application/vnd.google-apps.folder";
 
+let accessToken = null;
+let tokenExpiresAt = 0;
+let tokenClient = null;
+let folderId = null;
+let dataFileId = null;
+
+const mediaUrlCache = new Map();
 let store = { meta: null, recipes: [] };
 
-// Učitavanje podataka sa servera
-async function openDatabase() {
-    const response = await fetch(API_DATA, { cache: "no-store" });
+// ==========================================
+// GOOGLE PRIJAVA
+// ==========================================
+
+function loadGoogleLibrary() {
+    if (window.google?.accounts?.oauth2) return Promise.resolve();
+
+    return new Promise((resolve, reject) => {
+        let script = document.querySelector("script[data-google-identity]");
+
+        if (!script) {
+            script = document.createElement("script");
+            script.src = "https://accounts.google.com/gsi/client";
+            script.async = true;
+            script.defer = true;
+            script.dataset.googleIdentity = "1";
+            document.head.appendChild(script);
+        }
+
+        script.addEventListener("load", () => resolve());
+        script.addEventListener("error", () => reject(new Error("Google biblioteka se ne može učitati.")));
+    });
+}
+
+function hasValidToken() {
+    return Boolean(accessToken) && Date.now() < tokenExpiresAt;
+}
+
+async function requestAccessToken(promptMode) {
+    await loadGoogleLibrary();
+
+    return new Promise((resolve, reject) => {
+        tokenClient = window.google.accounts.oauth2.initTokenClient({
+            client_id: GOOGLE_CLIENT_ID,
+            scope: DRIVE_SCOPE,
+            prompt: promptMode,
+            callback: response => {
+                if (response.error || !response.access_token) {
+                    reject(new Error(response.error || "Prijava nije uspela."));
+                    return;
+                }
+
+                accessToken = response.access_token;
+                const lifetime = Number(response.expires_in) || 3600;
+                tokenExpiresAt = Date.now() + (lifetime - 60) * 1000;
+                resolve(accessToken);
+            },
+            error_callback: error => {
+                reject(new Error(error?.message || "Prijava je prekinuta."));
+            }
+        });
+
+        tokenClient.requestAccessToken({ prompt: promptMode });
+    });
+}
+
+// Prikazuje ekran sa dugmetom za prijavu dok korisnik ne odobri pristup.
+function waitForGoogleSignIn() {
+    if (hasValidToken()) return Promise.resolve(true);
+
+    return new Promise(resolve => {
+        const gate = document.createElement("div");
+        gate.className = "drive-gate";
+        gate.innerHTML = `
+            <div class="drive-gate-card">
+                <h2>Poveži Google Drive</h2>
+                <p>Recepti, slike i video čuvaju se u tvom Google Drive-u, u folderu „Moj kuvar".</p>
+                <button type="button" class="drive-gate-button">Prijavi se Google nalogom</button>
+                <p class="drive-gate-note" hidden></p>
+            </div>
+        `;
+        document.body.appendChild(gate);
+
+        const button = gate.querySelector(".drive-gate-button");
+        const note = gate.querySelector(".drive-gate-note");
+
+        button.addEventListener("click", async () => {
+            button.disabled = true;
+            button.textContent = "Prijavljujem...";
+            note.hidden = true;
+
+            try {
+                await requestAccessToken("");
+                gate.remove();
+                resolve(true);
+            } catch (error) {
+                note.hidden = false;
+                note.textContent = `Prijava nije uspela: ${error.message}`;
+                button.disabled = false;
+                button.textContent = "Prijavi se Google nalogom";
+            }
+        });
+    });
+}
+
+// ==========================================
+// POMOĆNE FUNKCIJE ZA DRIVE
+// ==========================================
+
+async function driveFetch(url, options = {}) {
+    const response = await fetch(url, {
+        ...options,
+        headers: {
+            ...(options.headers || {}),
+            Authorization: `Bearer ${accessToken}`
+        }
+    });
+
+    if (response.status === 401) {
+        throw new Error("Google sesija je istekla. Osveži stranu i prijavi se ponovo.");
+    }
+
+    return response;
+}
+
+async function findDriveFile(query) {
+    const params = new URLSearchParams({
+        q: query,
+        spaces: "drive",
+        fields: "files(id,name)",
+        pageSize: "10",
+        orderBy: "createdTime"
+    });
+
+    const response = await driveFetch(`${DRIVE_FILES_API}?${params}`);
 
     if (!response.ok) {
-        throw new Error(`Server ne odgovara (${response.status}).`);
+        throw new Error(`Pretraga na Drive-u nije uspela (${response.status}).`);
     }
 
     const data = await response.json();
+    return data.files?.[0] || null;
+}
+
+async function ensureFolder() {
+    if (folderId) return folderId;
+
+    const existing = await findDriveFile(
+        `name = '${DRIVE_FOLDER_NAME}' and mimeType = '${FOLDER_MIME}' and trashed = false`
+    );
+
+    if (existing) {
+        folderId = existing.id;
+        return folderId;
+    }
+
+    const response = await driveFetch(DRIVE_FILES_API, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: DRIVE_FOLDER_NAME, mimeType: FOLDER_MIME })
+    });
+
+    if (!response.ok) {
+        throw new Error(`Folder na Drive-u nije napravljen (${response.status}).`);
+    }
+
+    const created = await response.json();
+    folderId = created.id;
+    return folderId;
+}
+
+function multipartBody(metadata, file) {
+    const form = new FormData();
+    form.append("metadata", new Blob([JSON.stringify(metadata)], { type: "application/json" }));
+    form.append("file", file);
+    return form;
+}
+
+// ==========================================
+// PODACI
+// ==========================================
+
+async function openDatabase() {
+    const folder = await ensureFolder();
+    const existing = await findDriveFile(
+        `name = '${DRIVE_DATA_NAME}' and '${folder}' in parents and trashed = false`
+    );
+
+    if (!existing) {
+        dataFileId = null;
+        store = { meta: null, recipes: [] };
+        return store;
+    }
+
+    dataFileId = existing.id;
+
+    const response = await driveFetch(`${DRIVE_FILES_API}/${dataFileId}?alt=media`);
+
+    if (!response.ok) {
+        throw new Error(`Čitanje recepata nije uspelo (${response.status}).`);
+    }
+
+    const text = await response.text();
+    const data = text ? JSON.parse(text) : {};
 
     store = {
         meta: data.meta && typeof data.meta === "object" ? data.meta : null,
@@ -24,12 +221,29 @@ async function openDatabase() {
     return store;
 }
 
-// Upis svih podataka u data/kuvar.json
 async function persistStore() {
-    const response = await fetch(API_DATA, {
-        method: "PUT",
+    const content = new Blob([JSON.stringify(store, null, 2)], { type: "application/json" });
+
+    if (!dataFileId) {
+        const folder = await ensureFolder();
+        const response = await driveFetch(`${DRIVE_UPLOAD_API}?uploadType=multipart&fields=id`, {
+            method: "POST",
+            body: multipartBody({ name: DRIVE_DATA_NAME, parents: [folder] }, content)
+        });
+
+        if (!response.ok) {
+            throw new Error(`Čuvanje nije uspelo (${response.status}).`);
+        }
+
+        const created = await response.json();
+        dataFileId = created.id;
+        return;
+    }
+
+    const response = await driveFetch(`${DRIVE_UPLOAD_API}/${dataFileId}?uploadType=media`, {
+        method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(store)
+        body: content
     });
 
     if (!response.ok) {
@@ -78,20 +292,55 @@ async function deleteRecipe(id) {
     return true;
 }
 
-// Slanje slike ili videa u folder media/
+// ==========================================
+// MEDIJI
+// ==========================================
+
+// Slanje slike ili videa u folder "Moj kuvar" na Drive-u.
+// Vraća { url, name, type }, gde je url ID fajla na Drive-u.
 async function uploadMedia(file) {
-    const response = await fetch(API_MEDIA, {
+    const folder = await ensureFolder();
+    const safeName = (file.name || "fajl").replace(/[\\/:*?"<>|]/g, "_");
+
+    const response = await driveFetch(`${DRIVE_UPLOAD_API}?uploadType=multipart&fields=id,name`, {
         method: "POST",
-        headers: {
-            "Content-Type": file.type || "application/octet-stream",
-            "X-File-Name": encodeURIComponent(file.name || "fajl")
-        },
-        body: file
+        body: multipartBody({ name: safeName, parents: [folder] }, file)
     });
 
     if (!response.ok) {
         throw new Error(`Slanje fajla nije uspelo (${response.status}).`);
     }
 
-    return await response.json();
+    const created = await response.json();
+    return { url: created.id, name: created.name, type: file.type || "" };
+}
+
+// Pretvara ID fajla sa Drive-a u URL koji pregledač može da prikaže.
+async function resolveMediaUrl(reference) {
+    if (!reference) return "";
+
+    // Stari zapisi i spoljni linkovi ostaju kakvi jesu.
+    if (/^(https?:|blob:|data:|media\/)/.test(reference)) return reference;
+
+    if (mediaUrlCache.has(reference)) return mediaUrlCache.get(reference);
+
+    const response = await driveFetch(`${DRIVE_FILES_API}/${reference}?alt=media`);
+
+    if (!response.ok) {
+        throw new Error(`Medij nije dostupan (${response.status}).`);
+    }
+
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    mediaUrlCache.set(reference, url);
+    return url;
+}
+
+// Postavlja izvor slike ili videa bez čekanja.
+function setMediaSrc(element, reference) {
+    resolveMediaUrl(reference)
+        .then(url => {
+            if (url) element.src = url;
+        })
+        .catch(error => console.error("Medij se ne može prikazati:", error));
 }

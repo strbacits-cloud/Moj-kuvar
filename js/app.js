@@ -894,11 +894,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     // ==========================================
 
     try {
+        await waitForGoogleSignIn();
         await openDatabase();
-        console.log("MojKuvarDB: Baza uspešno povezana.");
+        console.log("MojKuvarDB: Podaci su učitani sa Google Drive-a.");
     } catch (error) {
         console.error("Greška pri otvaranju baze:", error);
-        showToast("Server nije pokrenut. Pokreni start-kuvar.bat pa osveži stranu.", "error");
+        showToast(error.message || "Google Drive nije dostupan.", "error");
         return;
     }
 
@@ -988,7 +989,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const photo = recipe.photos?.[mainIndex];
                 if (photo?.url) {
                     const image = document.createElement("img");
-                    image.src = photo.url;
+                    setMediaSrc(image, photo.url);
                     image.alt = recipe.name || "Fotografija recepta";
                     image.className = "recipe-card-image";
                     card.appendChild(image);
@@ -1216,7 +1217,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             }
             if (recipe.video.file) {
                 const video = document.createElement("video");
-                video.src = recipe.video.file.url;
+                setMediaSrc(video, recipe.video.file.url);
                 video.controls = true;
                 video.preload = "metadata";
                 video.className = "recipe-detail-video";
@@ -1276,7 +1277,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             container.className = "photo-item";
 
             const image = document.createElement("img");
-            image.src = photo.url;
+            setMediaSrc(image, photo.url);
             image.alt = photo.name || "Fotografija recepta";
 
             const mainButton = document.createElement("button");
@@ -1319,7 +1320,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         label.textContent = `Sačuvani video: ${activeFile.name || "video"}`;
 
         const video = document.createElement("video");
-        video.src = activeFile.url;
+        setMediaSrc(video, activeFile.url);
         video.controls = true;
         video.preload = "metadata";
         video.className = "video-preview-player";
@@ -1611,7 +1612,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             a.click();
             a.remove();
             URL.revokeObjectURL(url);
-            showToast("Bekap je izvezen. Mediji ostaju u folderu media.", "success");
+            showToast("Bekap je izvezen. Mediji ostaju na Google Drive-u.", "success");
         } catch (error) {
             console.error("Greška pri izvozu bekapa:", error);
             showToast("Nije moguće izvesti bekap.", "error");
@@ -1665,7 +1666,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             rebuildFilterAndEditorLists();
             await renderRecipes({ refreshDb: true });
-            showToast(`Uvezeno recepata: ${importedCount}. Mediji moraju biti u folderu media.`, "success");
+            showToast(`Uvezeno recepata: ${importedCount}.`, "success");
         } catch (error) {
             console.error("Greška pri uvozu bekapa:", error);
             showToast("Nije moguće uvesti bekap fajl.", "error");

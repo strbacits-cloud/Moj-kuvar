@@ -1307,3 +1307,57 @@ button:disabled {
         flex: 1;
     }
 }
+
+/* Google Drive prijava */
+.drive-gate {
+    position: fixed;
+    inset: 0;
+    background: rgba(20, 20, 20, 0.75);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    z-index: 200;
+}
+
+.drive-gate-card {
+    background: #fff;
+    color: #222;
+    border-radius: 14px;
+    padding: 28px 24px;
+    max-width: 420px;
+    width: 100%;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.3);
+    text-align: center;
+}
+
+.drive-gate-card h2 {
+    margin: 0 0 10px;
+    font-size: 1.3rem;
+}
+
+.drive-gate-card p {
+    margin: 0 0 16px;
+    line-height: 1.5;
+}
+
+.drive-gate-button {
+    width: 100%;
+    padding: 12px 18px;
+    font-size: 1rem;
+    border: none;
+    border-radius: 10px;
+    background: #4285f4;
+    color: #fff;
+    cursor: pointer;
+}
+
+.drive-gate-button:hover {
+    background: #3367d6;
+}
+
+.drive-gate-note {
+    margin: 14px 0 0;
+    font-size: 0.9rem;
+    color: #b00020;
+}
