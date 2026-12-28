@@ -1,0 +1,293 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Moj kuvar</title>
+    <link rel="stylesheet" href="css/style.css?v=3">
+</head>
+<body>
+
+<header>
+    <h1>🍲 Moj kuvar</h1>
+    <p>Moja lična zbirka recepata</p>
+</header>
+
+<main>
+
+    <!-- POČETNA STRANA -->
+    <section id="homePage">
+
+        <section class="welcome welcome-compact">
+            <p><strong>Dobro došao u moj kuvar!</strong> Ovde čuvamo sve omiljene recepte.</p>
+            <span id="recipeCountSummary" class="recipe-count-summary">0 recepata</span>
+        </section>
+
+        <div class="catalog-layout">
+            <aside class="categories" aria-label="Filteri recepata">
+                <div class="categories-header">
+                    <h2>Filteri</h2>
+                    <div class="filter-header-actions">
+                        <button type="button" id="exportBackup" class="link-button">
+                            Izvezi
+                        </button>
+                        <button type="button" id="importBackup" class="link-button">
+                            Uvezi
+                        </button>
+                        <button type="button" id="clearFilters" class="link-button">
+                            Resetuj
+                        </button>
+                    </div>
+                    <input type="file" id="importBackupFile" accept="application/json,.json" hidden>
+                </div>
+
+                <div class="filter-group">
+                    <div class="filter-group-heading">
+                        <h3>Oznake</h3>
+                        <button type="button" class="edit-meta-btn"
+                                data-meta="tags"
+                                title="Uredi oznake"
+                                aria-label="Uredi oznake">✎</button>
+                    </div>
+                    <div class="category-checklist" id="tagFilters"></div>
+                </div>
+
+                <div class="filter-group">
+                    <div class="filter-group-heading">
+                        <button type="button" class="collapse-group-btn"
+                                data-target="categoryFilters"
+                                aria-expanded="false"
+                                aria-label="Otvori ili zatvori kategorije">
+                            <span class="collapse-arrow">▸</span>
+                            <h3>Kategorije</h3>
+                        </button>
+                        <button type="button" class="edit-meta-btn"
+                                data-meta="categories"
+                                title="Uredi kategorije"
+                                aria-label="Uredi kategorije">✎</button>
+                    </div>
+                    <div class="category-checklist category-checklist-scroll" id="categoryFilters" hidden></div>
+                </div>
+
+                <div class="filter-group">
+                    <div class="filter-group-heading">
+                        <button type="button" class="collapse-group-btn"
+                                data-target="ingredientFilters"
+                                aria-expanded="false"
+                                aria-label="Otvori ili zatvori glavne namirnice">
+                            <span class="collapse-arrow">▸</span>
+                            <h3>Glavne namirnice</h3>
+                        </button>
+                        <button type="button" class="edit-meta-btn"
+                                data-meta="ingredients"
+                                title="Uredi glavne namirnice"
+                                aria-label="Uredi glavne namirnice">✎</button>
+                    </div>
+                    <div class="category-checklist category-checklist-scroll" id="ingredientFilters" hidden></div>
+                </div>
+            </aside>
+
+            <section class="recipes">
+                <div class="recipes-header">
+                    <div>
+                        <h2>Moji recepti</h2>
+                        <p id="resultsSummary" class="results-summary">Prikazano: 0 od 0</p>
+                    </div>
+                    <button type="button" id="addRecipe" class="toolbar-add-btn">+ Dodaj novi recept</button>
+                </div>
+
+                <div class="recipes-toolbar">
+                    <input type="search" id="searchInput"
+                           placeholder="Pretraži recepte po nazivu, opisu ili sastojcima...">
+
+                    <select id="sortSelect" aria-label="Sortiraj recepte">
+                        <option value="newest">Sortiraj: Najnovije</option>
+                        <option value="rating-desc">Ocena: najviše prvo</option>
+                        <option value="rating-asc">Ocena: najniže prvo</option>
+                        <option value="time-asc">Vreme pripreme: najkraće</option>
+                        <option value="name-asc">Naziv: A–Š</option>
+                    </select>
+                </div>
+
+                <p id="emptyMessage">
+                    Još uvek nema sačuvanih recepata.
+                </p>
+
+                <div id="recipeList" class="recipe-list"></div>
+            </section>
+        </div>
+
+    </section>
+
+
+    <!-- EDITOR RECEPTA -->
+    <section id="recipeEditor" hidden>
+
+        <div class="editor-header">
+            <h2>Novi recept</h2>
+            <button type="button" id="editorFavoriteToggle"
+                    class="favorite-toggle"
+                    aria-pressed="false"
+                    aria-label="Označi kao omiljeno">
+                ☆ Omiljeno
+            </button>
+        </div>
+
+        <form id="recipeForm">
+
+            <!-- OSNOVNE INFORMACIJE -->
+            <fieldset>
+                <legend>Osnovne informacije</legend>
+
+                <label for="recipeName">Naziv recepta *</label>
+                <input type="text" id="recipeName" required
+                       placeholder="Npr. Domaći gulaš">
+
+                <label for="recipeCategory">Kategorija *</label>
+                <select id="recipeCategory" required></select>
+
+                <label for="recipeDescription">Kratak opis</label>
+                <textarea id="recipeDescription"
+                          placeholder="Kratak opis jela..."></textarea>
+
+                <div class="form-row">
+                    <div>
+                        <label for="recipeServings">Broj porcija</label>
+                        <input type="number" id="recipeServings"
+                               min="1" value="4">
+                    </div>
+
+                    <div>
+                        <label for="recipeTime">Vreme pripreme (min)</label>
+                        <input type="number" id="recipeTime"
+                               min="1" placeholder="60">
+                    </div>
+                </div>
+
+                <div class="checks-row" id="editorCustomTags"></div>
+
+                <div class="rating-block">
+                    <span class="rating-label">Ocena (1–10, klikni ponovo za poništavanje)</span>
+                    <div id="editorRatingScale" class="rating-scale" role="group" aria-label="Ocena recepta od 1 do 10"></div>
+                </div>
+            </fieldset>
+
+
+            <!-- GLAVNE NAMIRNICE -->
+            <fieldset>
+                <legend>Glavne namirnice (za filter)</legend>
+                <div class="chips-grid" id="editorMainIngredients"></div>
+            </fieldset>
+
+
+            <!-- SASTOJCI -->
+            <fieldset>
+                <legend>Sastojci</legend>
+
+                <label for="recipeIngredientsText">
+                    Sastojci (copy-paste, jedan po redu)
+                </label>
+                <textarea id="recipeIngredientsText"
+                          rows="8"
+                          placeholder="800 g svinjskog filea&#10;2 glavice crnog luka&#10;3 čena belog luka&#10;so i biber po ukusu"></textarea>
+            </fieldset>
+
+
+            <!-- PRIPREMA -->
+            <fieldset>
+                <legend>Postupak pripreme</legend>
+
+                <label for="recipePreparation">
+                    Detaljan opis pripreme
+                </label>
+
+                <textarea id="recipePreparation"
+                          rows="10"
+                          placeholder="1. Priprema sastojaka...
+
+2. Termička obrada...
+
+3. Završna priprema..."></textarea>
+            </fieldset>
+
+
+            <!-- IZVOR -->
+            <fieldset>
+                <legend>Izvor recepta</legend>
+
+                <label for="recipeSource">Link ka izvoru</label>
+                <input type="url" id="recipeSource"
+                       placeholder="https://www.youtube.com/...">
+
+                <label for="recipeSourceNote">Naziv izvora / autor</label>
+                <input type="text" id="recipeSourceNote"
+                       placeholder="YouTube kanal, sajt, autor...">
+            </fieldset>
+
+
+            <!-- FOTOGRAFIJE -->
+            <fieldset>
+                <legend>Fotografije</legend>
+
+                <label for="recipePhotos">Dodaj fotografije</label>
+                <input type="file" id="recipePhotos"
+                       accept="image/*" multiple>
+
+                <div id="photoPreview"></div>
+
+                <p class="help-text">
+                    Možeš dodati više fotografija i izabrati glavnu.
+                </p>
+            </fieldset>
+
+
+            <!-- VIDEO -->
+            <fieldset>
+                <legend>Video zapis</legend>
+
+                <label for="recipeVideoLink">Link ka videu</label>
+                <input type="url" id="recipeVideoLink"
+                       placeholder="YouTube ili drugi video link">
+
+                <label for="recipeVideoFile">Ili dodaj video fajl</label>
+                <input type="file" id="recipeVideoFile"
+                       accept="video/*">
+
+                <div id="videoPreview"></div>
+            </fieldset>
+
+
+            <!-- NAPOMENE -->
+            <fieldset>
+                <legend>Lične napomene</legend>
+
+                <label for="recipeNotes">Moje beleške</label>
+                <textarea id="recipeNotes"
+                          placeholder="Izmene recepta, saveti, iskustva..."></textarea>
+            </fieldset>
+
+
+            <!-- AKCIJE -->
+            <div class="form-actions">
+                <button type="submit">Sačuvaj recept</button>
+
+                <button type="button" id="cancelRecipe">
+                    Otkaži
+                </button>
+            </div>
+
+        </form>
+
+    </section>
+
+</main>
+
+<footer>
+    <p>Moj kuvar © 2026</p>
+</footer>
+
+<script src="js/db.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
+
+</body>
+</html>

@@ -1,0 +1,6 @@
+.vs/
+node_modules/
+data/
+media/
+*.log
+__pycache__/

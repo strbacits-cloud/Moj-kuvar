@@ -1,0 +1,1686 @@
+document.addEventListener("DOMContentLoaded", async () => {
+
+    // ==========================================
+    // 1. HTML ELEMENTI
+    // ==========================================
+
+    const homePage = document.getElementById("homePage");
+    const recipeEditor = document.getElementById("recipeEditor");
+    const recipeDetails = document.createElement("section");
+
+    const addRecipeButton = document.getElementById("addRecipe");
+    const cancelButton = document.getElementById("cancelRecipe");
+    const recipeForm = document.getElementById("recipeForm");
+
+    const editorTitle = recipeEditor.querySelector(".editor-header h2");
+    const editorFavoriteToggle = document.getElementById("editorFavoriteToggle");
+    const editorRatingScale = document.getElementById("editorRatingScale");
+    const editorMainIngredientsContainer = document.getElementById("editorMainIngredients");
+    const editorCustomTagsContainer = document.getElementById("editorCustomTags");
+
+    const ingredientsTextInput = document.getElementById("recipeIngredientsText");
+
+    const photoInput = document.getElementById("recipePhotos");
+    const photoPreview = document.getElementById("photoPreview");
+
+    const recipeList = document.getElementById("recipeList");
+    const emptyMessage = document.getElementById("emptyMessage");
+    const searchInput = document.getElementById("searchInput");
+    const sortSelect = document.getElementById("sortSelect");
+    const recipeCountSummary = document.getElementById("recipeCountSummary");
+    const resultsSummary = document.getElementById("resultsSummary");
+
+    const tagFiltersContainer = document.getElementById("tagFilters");
+    const categoryFiltersContainer = document.getElementById("categoryFilters");
+    const ingredientFiltersContainer = document.getElementById("ingredientFilters");
+    const clearFiltersButton = document.getElementById("clearFilters");
+
+    const exportBackupButton = document.getElementById("exportBackup");
+    const importBackupButton = document.getElementById("importBackup");
+    const importBackupFileInput = document.getElementById("importBackupFile");
+
+    const recipeName = document.getElementById("recipeName");
+    const recipeCategory = document.getElementById("recipeCategory");
+    const recipeDescription = document.getElementById("recipeDescription");
+    const recipeServings = document.getElementById("recipeServings");
+    const recipeTime = document.getElementById("recipeTime");
+    const recipePreparation = document.getElementById("recipePreparation");
+    const recipeSource = document.getElementById("recipeSource");
+    const recipeSourceNote = document.getElementById("recipeSourceNote");
+    const recipeVideoLink = document.getElementById("recipeVideoLink");
+    const recipeVideoFile = document.getElementById("recipeVideoFile");
+    const videoPreview = document.getElementById("videoPreview");
+    const recipeNotes = document.getElementById("recipeNotes");
+
+    // ==========================================
+    // 2. PROVERA HTML ELEMENATA
+    // ==========================================
+
+    const requiredElements = [
+        homePage,
+        recipeEditor,
+        addRecipeButton,
+        cancelButton,
+        recipeForm,
+        editorTitle,
+        editorFavoriteToggle,
+        editorRatingScale,
+        editorMainIngredientsContainer,
+        editorCustomTagsContainer,
+        ingredientsTextInput,
+        photoInput,
+        photoPreview,
+        recipeList,
+        emptyMessage,
+        tagFiltersContainer,
+        categoryFiltersContainer,
+        ingredientFiltersContainer,
+        recipeName,
+        recipeCategory,
+        recipeDescription,
+        recipeServings,
+        recipeTime,
+        recipePreparation,
+        recipeSource,
+        recipeSourceNote,
+        recipeVideoLink,
+        recipeVideoFile,
+        videoPreview,
+        recipeNotes
+    ];
+
+    // ==========================================
+    // 2b. PORUKE I POTVRDA (umesto alert i confirm)
+    // ==========================================
+
+    const toastStack = document.createElement("div");
+    toastStack.className = "toast-stack";
+    toastStack.setAttribute("aria-live", "polite");
+    document.body.appendChild(toastStack);
+
+    function showToast(message, type = "info") {
+        const toast = document.createElement("div");
+        toast.className = `toast toast-${type}`;
+        toast.textContent = message;
+        toastStack.appendChild(toast);
+        requestAnimationFrame(() => toast.classList.add("is-visible"));
+        setTimeout(() => {
+            toast.classList.remove("is-visible");
+            setTimeout(() => toast.remove(), 220);
+        }, type === "error" ? 5000 : 3000);
+    }
+
+    const confirmModal = document.createElement("div");
+    confirmModal.className = "confirm-modal";
+    confirmModal.hidden = true;
+    confirmModal.innerHTML = `
+        <div class="confirm-backdrop"></div>
+        <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmMessage">
+            <p class="confirm-message" id="confirmMessage"></p>
+            <div class="confirm-actions">
+                <button type="button" class="confirm-cancel">Otkaži</button>
+                <button type="button" class="confirm-ok delete-recipe-button">Obriši</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(confirmModal);
+
+    const confirmMessageEl = confirmModal.querySelector(".confirm-message");
+    const confirmOkBtn = confirmModal.querySelector(".confirm-ok");
+    const confirmCancelBtn = confirmModal.querySelector(".confirm-cancel");
+    const confirmBackdrop = confirmModal.querySelector(".confirm-backdrop");
+
+    let confirmResolver = null;
+
+    function showConfirm(message, okText = "Obriši") {
+        confirmMessageEl.textContent = message;
+        confirmOkBtn.textContent = okText;
+        confirmModal.hidden = false;
+        document.body.style.overflow = "hidden";
+        confirmCancelBtn.focus();
+        return new Promise(resolve => {
+            confirmResolver = resolve;
+        });
+    }
+
+    function closeConfirm(result) {
+        confirmModal.hidden = true;
+        document.body.style.overflow = "";
+        if (confirmResolver) {
+            const resolve = confirmResolver;
+            confirmResolver = null;
+            resolve(result);
+        }
+    }
+
+    confirmOkBtn.addEventListener("click", () => closeConfirm(true));
+    confirmCancelBtn.addEventListener("click", () => closeConfirm(false));
+    confirmBackdrop.addEventListener("click", () => closeConfirm(false));
+
+    if (requiredElements.some(element => !element)) {
+        console.error("Nedostaje jedan ili više HTML elemenata.");
+        showToast("Greška: Proveri HTML strukturu aplikacije.", "error");
+        return;
+    }
+
+    // ==========================================
+    // 3. METAPODACI (OZNAKE, KATEGORIJE, NAMIRNICE)
+    // ==========================================
+
+    const META_STORAGE_KEY = "mojKuvarMeta_v1";
+
+    const DEFAULT_META = {
+        tags: ["Spremano", "Posno"],
+        categories: [
+            "Glavna jela",
+            "Testenine",
+            "Supe i čorbe",
+            "Deserti",
+            "Sosovi",
+            "Roštilj",
+            "Peciva",
+            "Salate",
+            "Doručak / sendviči",
+            "Zimnica / turšija",
+            "Pića / osveženje",
+            "Ostalo"
+        ],
+        ingredients: [
+            "Svinjetina",
+            "Junetina",
+            "Teletina",
+            "Piletina",
+            "Riba",
+            "Krompir",
+            "Testenina",
+            "Povrće",
+            "Sir",
+            "Mahunarke"
+        ]
+    };
+
+    function loadMeta() {
+        try {
+            const raw = localStorage.getItem(META_STORAGE_KEY);
+            if (!raw) return structuredClone(DEFAULT_META);
+            const parsed = JSON.parse(raw);
+            return {
+                tags: Array.isArray(parsed.tags) ? parsed.tags : [...DEFAULT_META.tags],
+                categories: Array.isArray(parsed.categories) ? parsed.categories : [...DEFAULT_META.categories],
+                ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [...DEFAULT_META.ingredients]
+            };
+        } catch {
+            return structuredClone(DEFAULT_META);
+        }
+    }
+
+    let metaState = loadMeta();
+
+    function saveMeta() {
+        localStorage.setItem(META_STORAGE_KEY, JSON.stringify(metaState));
+    }
+
+    // ==========================================
+    // 4. STANJE APLIKACIJE
+    // ==========================================
+
+    let selectedPhotos = [];
+    let mainPhotoIndex = 0;
+
+    let editingRecipeId = null;
+    let editingCreatedAt = null;
+    let editingFavorite = false;
+    let editingRating = null;
+    let existingVideoFile = null;
+    let videoRemoved = false;
+
+    let selectedCategories = new Set();
+    let selectedIngredientFilters = new Set();
+    let selectedTagFilters = new Set();
+    let onlyFavorites = false;
+    let searchQuery = "";
+    let sortMode = "newest";
+
+    let cachedRecipes = [];
+
+    const cardObjectUrls = new Set();
+    const detailObjectUrls = new Set();
+    const previewObjectUrls = new Set();
+    const videoObjectUrls = new Set();
+
+    function createManagedURL(blob, collection) {
+        const url = URL.createObjectURL(blob);
+        collection.add(url);
+        return url;
+    }
+
+    function revokeURLs(collection) {
+        collection.forEach(url => URL.revokeObjectURL(url));
+        collection.clear();
+    }
+
+    // ==========================================
+    // 4b. MODAL ZA UREĐIVANJE METAPODATAKA
+    // ==========================================
+
+    const metaModal = document.createElement("div");
+    metaModal.className = "meta-modal";
+    metaModal.hidden = true;
+    metaModal.innerHTML = `
+        <div class="meta-modal-backdrop"></div>
+        <div class="meta-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="metaModalTitle">
+            <div class="meta-modal-top">
+                <h3 id="metaModalTitle">Uredi</h3>
+                <button type="button" class="gallery-close-btn meta-close-btn" aria-label="Zatvori">✕</button>
+            </div>
+            <div class="meta-add-row">
+                <input type="text" id="metaNewInput" placeholder="Dodaj novu stavku...">
+                <button type="button" id="metaAddBtn">+ Dodaj</button>
+            </div>
+            <div class="meta-list" id="metaList"></div>
+            <div class="meta-modal-footer">
+                <button type="button" id="metaCancelBtn" class="meta-cancel-btn">Otkaži</button>
+                <button type="button" id="metaDoneBtn">Gotovo</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(metaModal);
+
+    const metaModalTitle = metaModal.querySelector("#metaModalTitle");
+    const metaNewInput = metaModal.querySelector("#metaNewInput");
+    const metaAddBtn = metaModal.querySelector("#metaAddBtn");
+    const metaListEl = metaModal.querySelector("#metaList");
+    const metaCancelBtn = metaModal.querySelector("#metaCancelBtn");
+    const metaDoneBtn = metaModal.querySelector("#metaDoneBtn");
+    const metaCloseBtn = metaModal.querySelector(".meta-close-btn");
+    const metaBackdrop = metaModal.querySelector(".meta-modal-backdrop");
+
+    let activeMetaKey = null;
+    let draftMetaItems = [];
+    let pendingRenames = [];
+
+    const META_LABELS = {
+        tags: "Oznake",
+        categories: "Kategorije",
+        ingredients: "Glavne namirnice"
+    };
+
+    async function applyRenamesInRecipes(key, renames) {
+        if (!renames.length) return;
+        const recipes = await getAllRecipes();
+        for (const recipe of recipes) {
+            let changed = false;
+            const updated = { ...recipe };
+
+            for (const { oldName, newName } of renames) {
+                if (oldName === newName) continue;
+
+                if (key === "categories" && updated.category === oldName) {
+                    updated.category = newName;
+                    changed = true;
+                }
+                if (key === "ingredients" && Array.isArray(updated.mainIngredients)) {
+                    const nextMains = updated.mainIngredients.map(item =>
+                        item === oldName ? newName : item
+                    );
+                    if (JSON.stringify(nextMains) !== JSON.stringify(updated.mainIngredients)) {
+                        updated.mainIngredients = nextMains;
+                        changed = true;
+                    }
+                }
+                if (key === "tags") {
+                    const tags = Array.isArray(updated.tags) ? [...updated.tags] : [];
+                    if (oldName === "Spremano" && updated.prepared && !tags.includes(newName)) {
+                        tags.push(newName);
+                        changed = true;
+                    }
+                    if (oldName === "Posno" && updated.lenten && !tags.includes(newName)) {
+                        tags.push(newName);
+                        changed = true;
+                    }
+                    if (tags.includes(oldName)) {
+                        updated.tags = tags.map(t => (t === oldName ? newName : t));
+                        changed = true;
+                    }
+                }
+            }
+
+            if (changed) {
+                await updateRecipe(updated);
+            }
+        }
+    }
+
+    function renderMetaModalList() {
+        metaListEl.innerHTML = "";
+
+        draftMetaItems.forEach((item, index) => {
+            const row = document.createElement("div");
+            row.className = "meta-item-row";
+
+            const sortGroup = document.createElement("div");
+            sortGroup.className = "meta-sort-group";
+
+            const upBtn = document.createElement("button");
+            upBtn.type = "button";
+            upBtn.className = "meta-move-btn";
+            upBtn.textContent = "▲";
+            upBtn.title = "Pomeri gore";
+            upBtn.setAttribute("aria-label", `Pomeri ${item} gore`);
+            upBtn.disabled = index === 0;
+            upBtn.addEventListener("click", () => {
+                if (index === 0) return;
+                [draftMetaItems[index - 1], draftMetaItems[index]] = [
+                    draftMetaItems[index],
+                    draftMetaItems[index - 1]
+                ];
+                renderMetaModalList();
+            });
+
+            const downBtn = document.createElement("button");
+            downBtn.type = "button";
+            downBtn.className = "meta-move-btn";
+            downBtn.textContent = "▼";
+            downBtn.title = "Pomeri dole";
+            downBtn.setAttribute("aria-label", `Pomeri ${item} dole`);
+            downBtn.disabled = index === draftMetaItems.length - 1;
+            downBtn.addEventListener("click", () => {
+                if (index === draftMetaItems.length - 1) return;
+                [draftMetaItems[index], draftMetaItems[index + 1]] = [
+                    draftMetaItems[index + 1],
+                    draftMetaItems[index]
+                ];
+                renderMetaModalList();
+            });
+
+            sortGroup.appendChild(upBtn);
+            sortGroup.appendChild(downBtn);
+
+            const input = document.createElement("input");
+            input.type = "text";
+            input.className = "meta-item-input";
+            input.value = item;
+
+            const saveBtn = document.createElement("button");
+            saveBtn.type = "button";
+            saveBtn.className = "meta-item-btn";
+            saveBtn.textContent = "Sačuvaj";
+            saveBtn.addEventListener("click", () => {
+                const trimmed = input.value.trim();
+                if (!trimmed) return;
+                const oldVal = draftMetaItems[index];
+                if (trimmed === oldVal) return;
+                if (
+                    draftMetaItems.some(
+                        (v, i) => i !== index && v.toLowerCase() === trimmed.toLowerCase()
+                    )
+                ) {
+                    showToast("Ova stavka već postoji.", "error");
+                    return;
+                }
+                draftMetaItems[index] = trimmed;
+                pendingRenames.push({ oldName: oldVal, newName: trimmed });
+                renderMetaModalList();
+            });
+
+            const delBtn = document.createElement("button");
+            delBtn.type = "button";
+            delBtn.className = "meta-item-btn delete-recipe-button";
+            delBtn.textContent = "Obriši";
+            delBtn.addEventListener("click", async () => {
+                if (!(await showConfirm(`Obrisati "${item}"?`))) return;
+                draftMetaItems.splice(index, 1);
+                renderMetaModalList();
+            });
+
+            row.appendChild(sortGroup);
+            row.appendChild(input);
+            row.appendChild(saveBtn);
+            row.appendChild(delBtn);
+            metaListEl.appendChild(row);
+        });
+    }
+
+    function openMetaModal(key) {
+        activeMetaKey = key;
+        draftMetaItems = [...(metaState[key] || [])];
+        pendingRenames = [];
+        metaModalTitle.textContent = `Uredi: ${META_LABELS[key] || key}`;
+        metaNewInput.value = "";
+        renderMetaModalList();
+        metaModal.hidden = false;
+        metaNewInput.focus();
+    }
+
+    function cancelMetaModal() {
+        metaModal.hidden = true;
+        activeMetaKey = null;
+        draftMetaItems = [];
+        pendingRenames = [];
+    }
+
+    async function commitMetaModal() {
+        if (!activeMetaKey) return;
+        const key = activeMetaKey;
+        const oldSet = new Set(metaState[key] || []);
+        const newSet = new Set(draftMetaItems);
+
+        metaState[key] = [...draftMetaItems];
+        saveMeta();
+
+        await applyRenamesInRecipes(key, pendingRenames);
+
+        oldSet.forEach(removed => {
+            if (!newSet.has(removed)) {
+                if (key === "categories") selectedCategories.delete(removed);
+                if (key === "ingredients") selectedIngredientFilters.delete(removed);
+                if (key === "tags") selectedTagFilters.delete(removed);
+            }
+        });
+
+        metaModal.hidden = true;
+        activeMetaKey = null;
+        draftMetaItems = [];
+        pendingRenames = [];
+
+        rebuildFilterAndEditorLists();
+        await renderRecipes({ refreshDb: true });
+    }
+
+    metaAddBtn.addEventListener("click", () => {
+        if (!activeMetaKey) return;
+        const val = metaNewInput.value.trim();
+        if (!val) return;
+        if (draftMetaItems.some(v => v.toLowerCase() === val.toLowerCase())) {
+            showToast("Ova stavka već postoji.", "error");
+            return;
+        }
+        draftMetaItems.push(val);
+        metaNewInput.value = "";
+        renderMetaModalList();
+    });
+
+    metaNewInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            metaAddBtn.click();
+        }
+    });
+
+    metaDoneBtn.addEventListener("click", commitMetaModal);
+    metaCancelBtn.addEventListener("click", cancelMetaModal);
+    metaCloseBtn.addEventListener("click", cancelMetaModal);
+    metaBackdrop.addEventListener("click", cancelMetaModal);
+
+    document.querySelectorAll(".edit-meta-btn").forEach(btn => {
+        btn.addEventListener("click", () => openMetaModal(btn.dataset.meta));
+    });
+
+    // ==========================================
+    // 4c. SKLAPANJE KATEGORIJA I NAMIRNICA
+    // ==========================================
+
+    const COLLAPSE_STORAGE_KEY = "mojKuvarFilterCollapse_v1";
+
+    function loadCollapseState() {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(COLLAPSE_STORAGE_KEY) || "{}");
+            return {
+                categoryFilters: Boolean(parsed.categoryFilters),
+                ingredientFilters: Boolean(parsed.ingredientFilters)
+            };
+        } catch {
+            return { categoryFilters: false, ingredientFilters: false };
+        }
+    }
+
+    const collapseState = loadCollapseState();
+
+    document.querySelectorAll(".collapse-group-btn").forEach(btn => {
+        const targetId = btn.dataset.target;
+        const panel = document.getElementById(targetId);
+        const arrow = btn.querySelector(".collapse-arrow");
+        if (!panel) return;
+
+        const applyState = isOpen => {
+            panel.hidden = !isOpen;
+            btn.setAttribute("aria-expanded", String(isOpen));
+            if (arrow) arrow.textContent = isOpen ? "▾" : "▸";
+        };
+
+        applyState(Boolean(collapseState[targetId]));
+
+        btn.addEventListener("click", () => {
+            const nextOpen = panel.hidden;
+            collapseState[targetId] = nextOpen;
+            localStorage.setItem(COLLAPSE_STORAGE_KEY, JSON.stringify(collapseState));
+            applyState(nextOpen);
+        });
+    });
+
+    // ==========================================
+    // 4d. LIGHTBOX GALERIJA
+    // ==========================================
+
+    const galleryModal = document.createElement("div");
+    galleryModal.className = "gallery-modal";
+    galleryModal.hidden = true;
+    galleryModal.innerHTML = `
+        <div class="gallery-modal-backdrop"></div>
+        <div class="gallery-modal-dialog" role="dialog" aria-modal="true" aria-label="Galerija fotografija">
+            <div class="gallery-modal-top">
+                <span class="gallery-counter">1 / 1</span>
+                <button type="button" class="gallery-close-btn" aria-label="Zatvori galeriju">✕</button>
+            </div>
+            <div class="gallery-stage">
+                <button type="button" class="gallery-nav-btn gallery-prev-btn" aria-label="Prethodna slika">‹</button>
+                <img class="gallery-modal-image" alt="Fotografija iz galerije">
+                <button type="button" class="gallery-nav-btn gallery-next-btn" aria-label="Sledeća slika">›</button>
+            </div>
+            <div class="gallery-thumbs"></div>
+        </div>
+    `;
+    document.body.appendChild(galleryModal);
+
+    const galleryCounter = galleryModal.querySelector(".gallery-counter");
+    const galleryCloseBtn = galleryModal.querySelector(".gallery-close-btn");
+    const galleryPrevBtn = galleryModal.querySelector(".gallery-prev-btn");
+    const galleryNextBtn = galleryModal.querySelector(".gallery-next-btn");
+    const galleryModalImage = galleryModal.querySelector(".gallery-modal-image");
+    const galleryThumbs = galleryModal.querySelector(".gallery-thumbs");
+    const galleryBackdrop = galleryModal.querySelector(".gallery-modal-backdrop");
+
+    let galleryPhotos = [];
+    let galleryIndex = 0;
+
+    function renderGalleryModal() {
+        if (!galleryPhotos.length) return;
+        const current = galleryPhotos[galleryIndex];
+        galleryModalImage.src = current.url;
+        galleryModalImage.alt = current.alt;
+        galleryCounter.textContent = `${galleryIndex + 1} / ${galleryPhotos.length}`;
+
+        galleryThumbs.innerHTML = "";
+        galleryPhotos.forEach((item, idx) => {
+            const thumb = document.createElement("img");
+            thumb.src = item.url;
+            thumb.alt = item.alt;
+            thumb.className = `gallery-thumb ${idx === galleryIndex ? "is-active" : ""}`;
+            thumb.addEventListener("click", () => {
+                galleryIndex = idx;
+                renderGalleryModal();
+            });
+            galleryThumbs.appendChild(thumb);
+        });
+    }
+
+    function openGalleryModal(photos, startIndex = 0) {
+        galleryPhotos = photos;
+        galleryIndex = Math.max(0, Math.min(startIndex, photos.length - 1));
+        renderGalleryModal();
+        galleryModal.hidden = false;
+        document.body.style.overflow = "hidden";
+    }
+
+    function closeGalleryModal() {
+        galleryModal.hidden = true;
+        galleryModalImage.src = "";
+        document.body.style.overflow = "";
+    }
+
+    galleryCloseBtn.addEventListener("click", closeGalleryModal);
+    galleryBackdrop.addEventListener("click", closeGalleryModal);
+    galleryPrevBtn.addEventListener("click", () => {
+        if (!galleryPhotos.length) return;
+        galleryIndex = (galleryIndex - 1 + galleryPhotos.length) % galleryPhotos.length;
+        renderGalleryModal();
+    });
+    galleryNextBtn.addEventListener("click", () => {
+        if (!galleryPhotos.length) return;
+        galleryIndex = (galleryIndex + 1) % galleryPhotos.length;
+        renderGalleryModal();
+    });
+
+    document.addEventListener("keydown", event => {
+        if (!confirmModal.hidden && event.key === "Escape") {
+            closeConfirm(false);
+            return;
+        }
+        if (!metaModal.hidden && event.key === "Escape") {
+            cancelMetaModal();
+            return;
+        }
+        if (galleryModal.hidden) return;
+        if (event.key === "Escape") closeGalleryModal();
+        if (event.key === "ArrowLeft") galleryPrevBtn.click();
+        if (event.key === "ArrowRight") galleryNextBtn.click();
+    });
+
+    // ==========================================
+    // 5. POMOĆNE FUNKCIJE
+    // ==========================================
+
+    function createTextElement(tag, text, className = "") {
+        const element = document.createElement(tag);
+        element.textContent = text ?? "";
+        if (className) element.className = className;
+        return element;
+    }
+
+    function formatRatingStars(rating) {
+        if (rating == null) return "Nije ocenjeno";
+        const clamped = Math.max(0, Math.min(10, Number(rating)));
+        return "★".repeat(clamped) + "☆".repeat(10 - clamped);
+    }
+
+    function getRecipeTags(recipe) {
+        const tags = new Set(Array.isArray(recipe.tags) ? recipe.tags : []);
+        if (recipe.prepared) tags.add("Spremano");
+        if (recipe.lenten) tags.add("Posno");
+        return Array.from(tags);
+    }
+
+    function showPage(page) {
+        homePage.hidden = page !== "home";
+        recipeEditor.hidden = page !== "editor";
+        recipeDetails.hidden = page !== "details";
+        window.scrollTo(0, 0);
+    }
+
+    // ==========================================
+    // 5b. ISTORIJA PREGLEDAČA (dugme Nazad)
+    // ==========================================
+
+    function pushHistory(state) {
+        history.pushState(state, "");
+    }
+
+    function replaceHistory(state) {
+        history.replaceState(state, "");
+    }
+
+    window.addEventListener("popstate", event => {
+        const state = event.state || { page: "home" };
+
+        if (state.page === "details" && state.recipeId != null) {
+            const recipe = cachedRecipes.find(item => item.id === state.recipeId);
+            if (recipe) {
+                showRecipeDetails(recipe);
+                return;
+            }
+        }
+
+        if (state.page === "editor") {
+            if (state.recipeId != null) {
+                const recipe = cachedRecipes.find(item => item.id === state.recipeId);
+                if (recipe) {
+                    openRecipeForEditing(recipe);
+                    return;
+                }
+            }
+            startNewRecipe();
+            return;
+        }
+
+        renderRecipes({ refreshDb: true }).then(() => showPage("home"));
+    });
+
+    function getIngredientsLines(recipe) {
+        if (typeof recipe.ingredientsText === "string" && recipe.ingredientsText.trim()) {
+            return recipe.ingredientsText
+                .split(/\r?\n/)
+                .map(line => line.trim())
+                .filter(Boolean);
+        }
+        if (Array.isArray(recipe.ingredients)) {
+            return recipe.ingredients
+                .map(ing => {
+                    if (typeof ing === "string") return ing.trim();
+                    const qty = ing.quantity != null && ing.quantity !== "" ? `${ing.quantity} ` : "";
+                    return `${ing.name || ""} – ${qty}${ing.unit || ""}`.trim();
+                })
+                .filter(Boolean);
+        }
+        return [];
+    }
+
+    function createFilterOption(labelText, count, checked, onChange, id = "") {
+        const label = document.createElement("label");
+        label.className = "category-option";
+
+        const left = document.createElement("span");
+        left.className = "category-option-left";
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        if (id) cb.id = id;
+        cb.checked = checked;
+        cb.addEventListener("change", () => onChange(cb.checked));
+
+        left.appendChild(cb);
+        left.appendChild(createTextElement("span", labelText, "category-option-label"));
+
+        label.appendChild(left);
+        label.appendChild(createTextElement("span", String(count), "category-option-count"));
+        return { label, cb };
+    }
+
+    function rebuildFilterAndEditorLists(recipes = cachedRecipes) {
+        const favCount = recipes.filter(r => r.favorite).length;
+        const tagCounts = new Map();
+        const catCounts = new Map();
+        const ingCounts = new Map();
+
+        recipes.forEach(r => {
+            getRecipeTags(r).forEach(t => tagCounts.set(t, (tagCounts.get(t) || 0) + 1));
+            if (r.category) catCounts.set(r.category, (catCounts.get(r.category) || 0) + 1);
+            (r.mainIngredients || []).forEach(i => ingCounts.set(i, (ingCounts.get(i) || 0) + 1));
+        });
+
+        tagFiltersContainer.innerHTML = "";
+        const favOpt = createFilterOption("★ Omiljeno", favCount, onlyFavorites, checked => {
+            onlyFavorites = checked;
+            renderRecipes();
+        }, "filterFavorite");
+        tagFiltersContainer.appendChild(favOpt.label);
+
+        metaState.tags.forEach(tag => {
+            const opt = createFilterOption(tag, tagCounts.get(tag) || 0, selectedTagFilters.has(tag), checked => {
+                if (checked) selectedTagFilters.add(tag);
+                else selectedTagFilters.delete(tag);
+                renderRecipes();
+            });
+            opt.cb.value = tag;
+            tagFiltersContainer.appendChild(opt.label);
+        });
+
+        const prevEditorTags = new Set(
+            Array.from(editorCustomTagsContainer.querySelectorAll("input[type='checkbox']:checked")).map(cb => cb.value)
+        );
+        editorCustomTagsContainer.innerHTML = "";
+        metaState.tags.forEach(tag => {
+            const label = document.createElement("label");
+            label.className = "inline-check";
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.value = tag;
+            cb.checked = prevEditorTags.has(tag);
+            label.appendChild(cb);
+            label.appendChild(createTextElement("span", tag));
+            editorCustomTagsContainer.appendChild(label);
+        });
+
+        categoryFiltersContainer.innerHTML = "";
+        metaState.categories.forEach(cat => {
+            const opt = createFilterOption(cat, catCounts.get(cat) || 0, selectedCategories.has(cat), checked => {
+                if (checked) selectedCategories.add(cat);
+                else selectedCategories.delete(cat);
+                renderRecipes();
+            });
+            opt.cb.value = cat;
+            categoryFiltersContainer.appendChild(opt.label);
+        });
+
+        const prevCategory = recipeCategory.value;
+        recipeCategory.innerHTML = '<option value="">Izaberi kategoriju</option>';
+        metaState.categories.forEach(cat => {
+            const opt = document.createElement("option");
+            opt.value = cat;
+            opt.textContent = cat;
+            recipeCategory.appendChild(opt);
+        });
+        if (prevCategory && metaState.categories.includes(prevCategory)) {
+            recipeCategory.value = prevCategory;
+        }
+
+        ingredientFiltersContainer.innerHTML = "";
+        metaState.ingredients.forEach(ing => {
+            const opt = createFilterOption(ing, ingCounts.get(ing) || 0, selectedIngredientFilters.has(ing), checked => {
+                if (checked) selectedIngredientFilters.add(ing);
+                else selectedIngredientFilters.delete(ing);
+                renderRecipes();
+            });
+            opt.cb.value = ing;
+            ingredientFiltersContainer.appendChild(opt.label);
+        });
+
+        const prevEditorMains = new Set(
+            Array.from(editorMainIngredientsContainer.querySelectorAll("input[type='checkbox']:checked")).map(cb => cb.value)
+        );
+        editorMainIngredientsContainer.innerHTML = "";
+        metaState.ingredients.forEach(ing => {
+            const label = document.createElement("label");
+            label.className = "chip-option";
+            const cb = document.createElement("input");
+            cb.type = "checkbox";
+            cb.value = ing;
+            cb.checked = prevEditorMains.has(ing);
+            label.appendChild(cb);
+            label.appendChild(createTextElement("span", ing));
+            editorMainIngredientsContainer.appendChild(label);
+        });
+    }
+
+    function syncFavoriteToggleUI() {
+        editorFavoriteToggle.classList.toggle("is-active", editingFavorite);
+        editorFavoriteToggle.setAttribute("aria-pressed", String(editingFavorite));
+        editorFavoriteToggle.textContent = editingFavorite ? "★ Omiljeno" : "☆ Omiljeno";
+    }
+
+    function renderRatingScale() {
+        editorRatingScale.innerHTML = "";
+        for (let value = 1; value <= 10; value++) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "rating-btn";
+            btn.textContent = String(value);
+            btn.setAttribute("aria-pressed", String(editingRating === value));
+            if (editingRating === value) btn.classList.add("is-active");
+            btn.addEventListener("click", () => {
+                editingRating = editingRating === value ? null : value;
+                renderRatingScale();
+            });
+            editorRatingScale.appendChild(btn);
+        }
+    }
+
+    editorFavoriteToggle.addEventListener("click", () => {
+        editingFavorite = !editingFavorite;
+        syncFavoriteToggleUI();
+    });
+
+    // ==========================================
+    // 6. INICIJALIZACIJA INDEXEDDB
+    // ==========================================
+
+    try {
+        await openDatabase();
+        console.log("MojKuvarDB: Baza uspešno povezana.");
+    } catch (error) {
+        console.error("Greška pri otvaranju baze:", error);
+        showToast("Server nije pokrenut. Pokreni start-kuvar.bat pa osveži stranu.", "error");
+        return;
+    }
+
+    // ==========================================
+    // 7. PRIKAZ RECEPATA NA POČETNOJ STRANI
+    // ==========================================
+
+    function sortRecipesList(list) {
+        const copy = [...list];
+        switch (sortMode) {
+            case "rating-desc":
+                return copy.sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+            case "rating-asc":
+                return copy.sort((a, b) => (a.rating ?? 999) - (b.rating ?? 999));
+            case "time-asc":
+                return copy.sort((a, b) => (a.preparationTime ?? 999999) - (b.preparationTime ?? 999999));
+            case "name-asc":
+                return copy.sort((a, b) => (a.name || "").localeCompare(b.name || "", "sr"));
+            case "newest":
+            default:
+                return copy.sort((a, b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")));
+        }
+    }
+
+    async function renderRecipes({ refreshDb = false } = {}) {
+        try {
+            if (refreshDb || cachedRecipes.length === 0) {
+                cachedRecipes = await getAllRecipes();
+            }
+
+            const recipes = cachedRecipes;
+            rebuildFilterAndEditorLists(recipes);
+
+            if (recipeCountSummary) {
+                recipeCountSummary.textContent = `${recipes.length} ${recipes.length === 1 ? "recept" : "recepata"}`;
+            }
+
+            revokeURLs(cardObjectUrls);
+            recipeList.innerHTML = "";
+            const query = searchQuery.trim().toLowerCase();
+
+            const filteredRecipes = recipes.filter(recipe => {
+                if (onlyFavorites && !recipe.favorite) return false;
+
+                const recipeTags = new Set(getRecipeTags(recipe));
+                if (selectedTagFilters.size > 0) {
+                    if (!Array.from(selectedTagFilters).some(t => recipeTags.has(t))) return false;
+                }
+                if (selectedCategories.size > 0 && !selectedCategories.has(recipe.category)) return false;
+                if (selectedIngredientFilters.size > 0) {
+                    const mains = new Set(recipe.mainIngredients || []);
+                    if (!Array.from(selectedIngredientFilters).some(item => mains.has(item))) return false;
+                }
+                if (query) {
+                    const lines = getIngredientsLines(recipe).join(" ").toLowerCase();
+                    const mains = (recipe.mainIngredients || []).join(" ").toLowerCase();
+                    const ok =
+                        (recipe.name || "").toLowerCase().includes(query) ||
+                        (recipe.description || "").toLowerCase().includes(query) ||
+                        lines.includes(query) ||
+                        mains.includes(query);
+                    if (!ok) return false;
+                }
+                return true;
+            });
+
+            const sortedRecipes = sortRecipesList(filteredRecipes);
+
+            if (resultsSummary) {
+                resultsSummary.textContent = `Prikazano: ${sortedRecipes.length} od ${recipes.length}`;
+            }
+
+            emptyMessage.hidden = sortedRecipes.length > 0;
+            emptyMessage.textContent =
+                recipes.length === 0
+                    ? "Još uvek nema sačuvanih recepata."
+                    : "Nema recepata za izabrani filter.";
+
+            sortedRecipes.forEach(recipe => {
+                const card = document.createElement("article");
+                card.className = "recipe-card";
+                card.tabIndex = 0;
+                card.setAttribute("role", "button");
+                card.setAttribute("aria-label", `Otvori recept: ${recipe.name}`);
+
+                const mainIndex = recipe.mainPhotoIndex ?? 0;
+                const photo = recipe.photos?.[mainIndex];
+                if (photo?.url) {
+                    const image = document.createElement("img");
+                    image.src = photo.url;
+                    image.alt = recipe.name || "Fotografija recepta";
+                    image.className = "recipe-card-image";
+                    card.appendChild(image);
+                }
+
+                const topRow = document.createElement("div");
+                topRow.className = "recipe-card-top";
+                topRow.appendChild(createTextElement("h3", recipe.name));
+
+                const favBtn = document.createElement("button");
+                favBtn.type = "button";
+                favBtn.className = `favorite-star-btn ${recipe.favorite ? "is-active" : ""}`;
+                favBtn.textContent = recipe.favorite ? "★" : "☆";
+                favBtn.setAttribute("aria-pressed", String(Boolean(recipe.favorite)));
+                favBtn.setAttribute("aria-label", "Omiljeno");
+                favBtn.addEventListener("click", async event => {
+                    event.stopPropagation();
+                    await updateRecipe({ ...recipe, favorite: !recipe.favorite });
+                    await renderRecipes({ refreshDb: true });
+                });
+                topRow.appendChild(favBtn);
+                card.appendChild(topRow);
+
+                card.appendChild(createTextElement("p", recipe.category || "Bez kategorije"));
+                card.appendChild(
+                    createTextElement(
+                        "p",
+                        recipe.preparationTime ? `⏱ ${recipe.preparationTime} min` : "Vreme pripreme nije navedeno"
+                    )
+                );
+
+                const badges = document.createElement("div");
+                badges.className = "recipe-badges";
+                if (recipe.rating != null) {
+                    badges.appendChild(createTextElement("span", `★ ${recipe.rating}/10`, "badge badge-rating"));
+                }
+                getRecipeTags(recipe).slice(0, 2).forEach(tag => {
+                    badges.appendChild(createTextElement("span", tag, "badge"));
+                });
+                if (badges.children.length > 0) card.appendChild(badges);
+
+                card.addEventListener("click", () => {
+                    pushHistory({ page: "details", recipeId: recipe.id });
+                    showRecipeDetails(recipe);
+                });
+                card.addEventListener("keydown", event => {
+                    if (event.key === "Enter" || event.key === " ") {
+                        event.preventDefault();
+                        pushHistory({ page: "details", recipeId: recipe.id });
+                        showRecipeDetails(recipe);
+                    }
+                });
+
+                recipeList.appendChild(card);
+            });
+        } catch (error) {
+            console.error("Greška pri učitavanju recepata:", error);
+            showToast("Nije moguće učitati recepte.", "error");
+        }
+    }
+
+    // ==========================================
+    // 8. DETALJAN PRIKAZ RECEPTA
+    // ==========================================
+
+    recipeDetails.id = "recipeDetails";
+    recipeDetails.hidden = true;
+    recipeEditor.after(recipeDetails);
+
+    function showRecipeDetails(recipe) {
+        revokeURLs(detailObjectUrls);
+        recipeDetails.innerHTML = "";
+        showPage("details");
+
+        const actions = document.createElement("div");
+        actions.className = "details-actions";
+
+        const backButton = document.createElement("button");
+        backButton.type = "button";
+        backButton.textContent = "← Nazad na recepte";
+        backButton.addEventListener("click", () => {
+            history.back();
+        });
+        actions.appendChild(backButton);
+
+        const favButton = document.createElement("button");
+        favButton.type = "button";
+        favButton.className = `favorite-toggle ${recipe.favorite ? "is-active" : ""}`;
+        favButton.textContent = recipe.favorite ? "★ Omiljeno" : "☆ Omiljeno";
+        favButton.addEventListener("click", async () => {
+            const updated = { ...recipe, favorite: !recipe.favorite, updatedAt: new Date().toISOString() };
+            await updateRecipe(updated);
+            cachedRecipes = await getAllRecipes();
+            showRecipeDetails(updated);
+        });
+        actions.appendChild(favButton);
+
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.textContent = "Izmeni recept";
+        editButton.addEventListener("click", () => {
+            pushHistory({ page: "editor", recipeId: recipe.id });
+            openRecipeForEditing(recipe);
+        });
+        actions.appendChild(editButton);
+
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button";
+        deleteButton.textContent = "Obriši recept";
+        deleteButton.className = "delete-recipe-button";
+        deleteButton.addEventListener("click", async () => {
+            const confirmed = await showConfirm(
+                `Da li sigurno želiš da obrišeš recept "${recipe.name}"?`
+            );
+            if (!confirmed) return;
+            await deleteRecipe(recipe.id);
+            revokeURLs(detailObjectUrls);
+            await renderRecipes({ refreshDb: true });
+            replaceHistory({ page: "home" });
+            showPage("home");
+            showToast("Recept je obrisan.", "info");
+        });
+        actions.appendChild(deleteButton);
+
+        recipeDetails.appendChild(actions);
+        recipeDetails.appendChild(createTextElement("h2", recipe.name));
+
+        const recipeTags = getRecipeTags(recipe);
+        const summaryBox = document.createElement("div");
+        summaryBox.className = "details-summary";
+        summaryBox.appendChild(createTextElement("p", `Ocena: ${formatRatingStars(recipe.rating)}`));
+        summaryBox.appendChild(
+            createTextElement(
+                "p",
+                `Glavne namirnice: ${recipe.mainIngredients?.length ? recipe.mainIngredients.join(", ") : "Nije navedeno"}`
+            )
+        );
+        summaryBox.appendChild(
+            createTextElement("p", `Oznake: ${recipeTags.length ? recipeTags.join(", ") : "Nema"}`)
+        );
+        recipeDetails.appendChild(summaryBox);
+
+        const meta = document.createElement("div");
+        meta.className = "details-meta";
+        meta.appendChild(createTextElement("span", recipe.category || "Bez kategorije", "badge"));
+        if (recipe.rating != null) {
+            meta.appendChild(createTextElement("span", formatRatingStars(recipe.rating), "badge badge-rating"));
+        }
+        recipeTags.forEach(tag => meta.appendChild(createTextElement("span", tag, "badge")));
+        recipeDetails.appendChild(meta);
+
+        recipeDetails.appendChild(createTextElement("p", `Broj porcija: ${recipe.servings || "Nije navedeno"}`));
+        recipeDetails.appendChild(
+            createTextElement(
+                "p",
+                `Vreme pripreme: ${recipe.preparationTime ? recipe.preparationTime + " minuta" : "Nije navedeno"}`
+            )
+        );
+
+        const validPhotos = (recipe.photos || []).filter(p => p?.url);
+        if (validPhotos.length > 0) {
+            const rawMainIndex = recipe.mainPhotoIndex ?? 0;
+            const mainPhoto = recipe.photos?.[rawMainIndex]?.url ? recipe.photos[rawMainIndex] : validPhotos[0];
+            const galleryItems = validPhotos.map((p, idx) => ({
+                url: p.url,
+                alt: p.name || `${recipe.name} – slika ${idx + 1}`
+            }));
+            const mainUrl = mainPhoto.url;
+            const startIdx = Math.max(0, validPhotos.indexOf(mainPhoto));
+
+            const image = document.createElement("img");
+            image.src = mainUrl;
+            image.alt = recipe.name || "Fotografija recepta";
+            image.className = "recipe-detail-main-image";
+            image.addEventListener("click", () => openGalleryModal(galleryItems, startIdx));
+            recipeDetails.appendChild(image);
+
+            if (galleryItems.length > 1) {
+                const galleryLink = document.createElement("button");
+                galleryLink.type = "button";
+                galleryLink.className = "gallery-link-btn";
+                galleryLink.textContent = `Pogledaj galeriju (${galleryItems.length})`;
+                galleryLink.addEventListener("click", () => openGalleryModal(galleryItems, startIdx));
+                recipeDetails.appendChild(galleryLink);
+            }
+        }
+
+        if (recipe.description) {
+            recipeDetails.appendChild(createTextElement("h3", "O receptu"));
+            recipeDetails.appendChild(createTextElement("p", recipe.description));
+        }
+
+        const bodyGrid = document.createElement("div");
+        bodyGrid.className = "details-body-grid";
+
+        const ingredientsCol = document.createElement("aside");
+        ingredientsCol.className = "details-ingredients-col";
+        ingredientsCol.appendChild(createTextElement("h3", "Sastojci"));
+
+        const lines = getIngredientsLines(recipe);
+        if (lines.length > 0) {
+            const ul = document.createElement("ul");
+            ul.className = "details-ingredients-list";
+            lines.forEach(line => ul.appendChild(createTextElement("li", line)));
+            ingredientsCol.appendChild(ul);
+        } else {
+            ingredientsCol.appendChild(createTextElement("p", "Sastojci nisu uneti."));
+        }
+
+        const mainCol = document.createElement("div");
+        mainCol.className = "details-main-col";
+
+        mainCol.appendChild(createTextElement("h3", "Postupak pripreme"));
+        mainCol.appendChild(createTextElement("p", recipe.preparation || "Postupak nije unet.", "recipe-preparation"));
+
+        if (recipe.video?.url || recipe.video?.file) {
+            mainCol.appendChild(createTextElement("h3", "Video zapis"));
+            if (recipe.video.url) {
+                const videoLink = document.createElement("a");
+                videoLink.href = recipe.video.url;
+                videoLink.textContent = "Otvori video";
+                videoLink.target = "_blank";
+                videoLink.rel = "noopener noreferrer";
+                mainCol.appendChild(videoLink);
+            }
+            if (recipe.video.file) {
+                const video = document.createElement("video");
+                video.src = recipe.video.file.url;
+                video.controls = true;
+                video.preload = "metadata";
+                video.className = "recipe-detail-video";
+                mainCol.appendChild(video);
+            }
+        }
+
+        if (recipe.source?.url || recipe.source?.author) {
+            mainCol.appendChild(createTextElement("h3", "Izvor recepta"));
+            if (recipe.source.author) mainCol.appendChild(createTextElement("p", recipe.source.author));
+            if (recipe.source.url) {
+                const sourceLink = document.createElement("a");
+                sourceLink.href = recipe.source.url;
+                sourceLink.textContent = "Otvori izvor";
+                sourceLink.target = "_blank";
+                sourceLink.rel = "noopener noreferrer";
+                mainCol.appendChild(sourceLink);
+            }
+        }
+
+        if (recipe.notes) {
+            mainCol.appendChild(createTextElement("h3", "Lične napomene"));
+            mainCol.appendChild(createTextElement("p", recipe.notes, "recipe-notes"));
+        }
+
+        bodyGrid.appendChild(ingredientsCol);
+        bodyGrid.appendChild(mainCol);
+        recipeDetails.appendChild(bodyGrid);
+    }
+
+    // ==========================================
+    // 9. FOTOGRAFIJE I VIDEO PREVIEW
+    // ==========================================
+
+    photoInput.addEventListener("change", async () => {
+        const files = Array.from(photoInput.files).filter(file => file.type.startsWith("image/"));
+        photoInput.value = "";
+
+        for (const file of files) {
+            try {
+                const uploaded = await uploadMedia(file);
+                selectedPhotos.push({ name: uploaded.name, type: uploaded.type, url: uploaded.url });
+                renderPhotos();
+            } catch (error) {
+                console.error("Greška pri slanju fotografije:", error);
+                showToast(`Fotografija "${file.name}" nije sačuvana.`, "error");
+            }
+        }
+    });
+
+    function renderPhotos() {
+        revokeURLs(previewObjectUrls);
+        photoPreview.innerHTML = "";
+
+        selectedPhotos.forEach((photo, index) => {
+            const container = document.createElement("div");
+            container.className = "photo-item";
+
+            const image = document.createElement("img");
+            image.src = photo.url;
+            image.alt = photo.name || "Fotografija recepta";
+
+            const mainButton = document.createElement("button");
+            mainButton.type = "button";
+            mainButton.textContent = index === mainPhotoIndex ? "★ Glavna fotografija" : "Izaberi kao glavnu";
+            mainButton.addEventListener("click", () => {
+                mainPhotoIndex = index;
+                renderPhotos();
+            });
+
+            const removeButton = document.createElement("button");
+            removeButton.type = "button";
+            removeButton.textContent = "Ukloni";
+            removeButton.addEventListener("click", () => {
+                selectedPhotos.splice(index, 1);
+                if (selectedPhotos.length === 0) mainPhotoIndex = 0;
+                else if (index === mainPhotoIndex) mainPhotoIndex = 0;
+                else if (index < mainPhotoIndex) mainPhotoIndex--;
+                renderPhotos();
+            });
+
+            container.appendChild(image);
+            container.appendChild(mainButton);
+            container.appendChild(removeButton);
+            photoPreview.appendChild(container);
+        });
+    }
+
+    function renderVideoPreview() {
+        videoPreview.innerHTML = "";
+
+        const activeFile = videoRemoved ? null : existingVideoFile;
+        if (!activeFile) return;
+
+        const box = document.createElement("div");
+        box.className = "video-preview";
+
+        const label = document.createElement("p");
+        label.className = "video-preview-name";
+        label.textContent = `Sačuvani video: ${activeFile.name || "video"}`;
+
+        const video = document.createElement("video");
+        video.src = activeFile.url;
+        video.controls = true;
+        video.preload = "metadata";
+        video.className = "video-preview-player";
+
+        const removeButton = document.createElement("button");
+        removeButton.type = "button";
+        removeButton.className = "delete-recipe-button";
+        removeButton.textContent = "Ukloni video";
+        removeButton.addEventListener("click", () => {
+            recipeVideoFile.value = "";
+            existingVideoFile = null;
+            videoRemoved = true;
+            renderVideoPreview();
+        });
+
+        box.appendChild(label);
+        box.appendChild(video);
+        box.appendChild(removeButton);
+        videoPreview.appendChild(box);
+    }
+
+    recipeVideoFile.addEventListener("change", async () => {
+        const file = recipeVideoFile.files?.[0] || null;
+        recipeVideoFile.value = "";
+        if (!file) return;
+
+        showToast("Video se šalje. Sačekaj malo.", "info");
+
+        try {
+            const uploaded = await uploadMedia(file);
+            existingVideoFile = { name: uploaded.name, type: uploaded.type, url: uploaded.url };
+            videoRemoved = false;
+            renderVideoPreview();
+            showToast("Video je sačuvan.", "success");
+        } catch (error) {
+            console.error("Greška pri slanju videa:", error);
+            showToast("Video nije sačuvan.", "error");
+        }
+    });
+
+    // ==========================================
+    // 10. RESET FORME
+    // ==========================================
+
+    function resetRecipeForm() {
+        recipeForm.reset();
+        selectedPhotos = [];
+        mainPhotoIndex = 0;
+        editingRecipeId = null;
+        editingCreatedAt = null;
+        editingFavorite = false;
+        editingRating = null;
+        existingVideoFile = null;
+        videoRemoved = false;
+
+        editorMainIngredientsContainer.querySelectorAll("input[type='checkbox']").forEach(box => {
+            box.checked = false;
+        });
+        editorCustomTagsContainer.querySelectorAll("input[type='checkbox']").forEach(box => {
+            box.checked = false;
+        });
+
+        syncFavoriteToggleUI();
+        renderRatingScale();
+
+        revokeURLs(previewObjectUrls);
+        revokeURLs(videoObjectUrls);
+        photoPreview.innerHTML = "";
+        videoPreview.innerHTML = "";
+    }
+
+    // ==========================================
+    // 11. DODAVANJE I IZMENA RECEPTA
+    // ==========================================
+
+    function startNewRecipe() {
+        resetRecipeForm();
+        showPage("editor");
+        editorTitle.textContent = "Novi recept";
+    }
+
+    addRecipeButton.addEventListener("click", () => {
+        pushHistory({ page: "editor" });
+        startNewRecipe();
+    });
+
+    function openRecipeForEditing(recipe) {
+        resetRecipeForm();
+
+        editingRecipeId = recipe.id;
+        editingCreatedAt = recipe.createdAt;
+        editingFavorite = Boolean(recipe.favorite);
+        editingRating = recipe.rating ?? null;
+
+        recipeName.value = recipe.name || "";
+        if (recipe.category && !metaState.categories.includes(recipe.category)) {
+            metaState.categories.push(recipe.category);
+            saveMeta();
+            rebuildFilterAndEditorLists();
+        }
+        recipeCategory.value = recipe.category || "";
+        recipeDescription.value = recipe.description || "";
+        recipeServings.value = recipe.servings ?? "";
+        recipeTime.value = recipe.preparationTime ?? "";
+
+        const recipeTags = new Set(getRecipeTags(recipe));
+        editorCustomTagsContainer.querySelectorAll("input[type='checkbox']").forEach(box => {
+            box.checked = recipeTags.has(box.value);
+        });
+
+        const mains = new Set(recipe.mainIngredients || []);
+        editorMainIngredientsContainer.querySelectorAll("input[type='checkbox']").forEach(box => {
+            box.checked = mains.has(box.value);
+        });
+
+        ingredientsTextInput.value = getIngredientsLines(recipe).join("\n");
+        recipePreparation.value = recipe.preparation || "";
+        recipeSource.value = recipe.source?.url || "";
+        recipeSourceNote.value = recipe.source?.author || "";
+        recipeVideoLink.value = recipe.video?.url || "";
+        existingVideoFile = recipe.video?.file || null;
+        videoRemoved = false;
+        recipeNotes.value = recipe.notes || "";
+
+        selectedPhotos = (recipe.photos || []).map(photo => ({
+            name: photo.name,
+            type: photo.type,
+            url: photo.url
+        }));
+        mainPhotoIndex = recipe.mainPhotoIndex ?? 0;
+        if (mainPhotoIndex < 0 || mainPhotoIndex >= selectedPhotos.length) mainPhotoIndex = 0;
+
+        syncFavoriteToggleUI();
+        renderRatingScale();
+        renderPhotos();
+        renderVideoPreview();
+
+        recipeDetails.hidden = true;
+        showPage("editor");
+        editorTitle.textContent = "Izmena recepta";
+    }
+
+    cancelButton.addEventListener("click", async () => {
+        resetRecipeForm();
+        editorTitle.textContent = "Novi recept";
+        if (history.state?.page === "editor") {
+            history.back();
+            return;
+        }
+        await renderRecipes({ refreshDb: true });
+        replaceHistory({ page: "home" });
+        showPage("home");
+    });
+
+    // ==========================================
+    // 12. ČUVANJE I IZMENA RECEPTA
+    // ==========================================
+
+    let isSavingRecipe = false;
+
+    recipeForm.addEventListener("submit", async event => {
+        event.preventDefault();
+
+        if (isSavingRecipe) return;
+        isSavingRecipe = true;
+
+        const saveButton = recipeForm.querySelector("button[type='submit']");
+        const saveButtonLabel = saveButton.textContent;
+        saveButton.disabled = true;
+        saveButton.textContent = "Čuvam...";
+
+        const now = new Date().toISOString();
+        const finalVideoFile = videoRemoved ? null : existingVideoFile;
+
+        const mainIngredients = Array.from(
+            editorMainIngredientsContainer.querySelectorAll("input[type='checkbox']:checked")
+        ).map(box => box.value);
+        const tags = Array.from(
+            editorCustomTagsContainer.querySelectorAll("input[type='checkbox']:checked")
+        ).map(box => box.value);
+
+        const recipe = {
+            name: recipeName.value.trim(),
+            category: recipeCategory.value,
+            description: recipeDescription.value.trim(),
+            servings: recipeServings.value === "" ? null : Number(recipeServings.value),
+            preparationTime: recipeTime.value === "" ? null : Number(recipeTime.value),
+            tags,
+            prepared: tags.includes("Spremano"),
+            lenten: tags.includes("Posno"),
+            rating: editingRating,
+            mainIngredients,
+            ingredientsText: ingredientsTextInput.value.trim(),
+            preparation: recipePreparation.value.trim(),
+            source: {
+                url: recipeSource.value.trim(),
+                author: recipeSourceNote.value.trim()
+            },
+            photos: selectedPhotos,
+            mainPhotoIndex: selectedPhotos.length > 0 ? mainPhotoIndex : null,
+            video: {
+                url: recipeVideoLink.value.trim(),
+                file: finalVideoFile
+            },
+            notes: recipeNotes.value.trim(),
+            favorite: editingFavorite,
+            createdAt: editingCreatedAt || now,
+            updatedAt: now
+        };
+
+        if (editingRecipeId !== null) recipe.id = editingRecipeId;
+
+        try {
+            if (editingRecipeId !== null) {
+                await updateRecipe(recipe);
+                showToast("Recept je uspešno izmenjen.", "success");
+            } else {
+                await saveRecipe(recipe);
+                showToast("Recept je uspešno sačuvan.", "success");
+            }
+
+            resetRecipeForm();
+            editorTitle.textContent = "Novi recept";
+            await renderRecipes({ refreshDb: true });
+            replaceHistory({ page: "home" });
+            showPage("home");
+        } catch (error) {
+            console.error("Greška pri čuvanju recepta:", error);
+            showToast("Došlo je do greške prilikom čuvanja recepta.", "error");
+        } finally {
+            isSavingRecipe = false;
+            saveButton.disabled = false;
+            saveButton.textContent = saveButtonLabel;
+        }
+    });
+
+    // ==========================================
+    // 13. FILTERI, SORTIRANJE I PRETRAGA
+    // ==========================================
+
+    clearFiltersButton?.addEventListener("click", () => {
+        selectedCategories.clear();
+        selectedIngredientFilters.clear();
+        selectedTagFilters.clear();
+        onlyFavorites = false;
+        searchQuery = "";
+        if (searchInput) searchInput.value = "";
+        document.querySelectorAll(".categories input[type='checkbox']").forEach(cb => {
+            cb.checked = false;
+        });
+        renderRecipes();
+    });
+
+    searchInput?.addEventListener("input", event => {
+        searchQuery = event.target.value;
+        renderRecipes();
+    });
+
+    sortSelect?.addEventListener("change", event => {
+        sortMode = event.target.value;
+        renderRecipes();
+    });
+
+    // ==========================================
+    // 13b. IZVOZ I UVOZ JSON BEKAPA
+    // ==========================================
+
+    exportBackupButton?.addEventListener("click", async () => {
+        try {
+            const recipes = await getAllRecipes();
+
+            const payload = {
+                app: "Moj kuvar",
+                version: 2,
+                exportedAt: new Date().toISOString(),
+                meta: metaState,
+                recipes
+            };
+
+            const blob = new Blob([JSON.stringify(payload, null, 2)], {
+                type: "application/json;charset=utf-8"
+            });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            a.href = url;
+            a.download = `moj-kuvar-backup-${dateStamp}.json`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+            showToast("Bekap je izvezen. Mediji ostaju u folderu media.", "success");
+        } catch (error) {
+            console.error("Greška pri izvozu bekapa:", error);
+            showToast("Nije moguće izvesti bekap.", "error");
+        }
+    });
+
+    importBackupButton?.addEventListener("click", () => {
+        if (!importBackupFileInput) return;
+        importBackupFileInput.value = "";
+        importBackupFileInput.click();
+    });
+
+    importBackupFileInput?.addEventListener("change", async event => {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        try {
+            const parsed = JSON.parse(await file.text());
+            const incomingRecipes = Array.isArray(parsed?.recipes) ? parsed.recipes : null;
+
+            if (!incomingRecipes) {
+                showToast("Fajl nije ispravan bekap aplikacije Moj kuvar.", "error");
+                return;
+            }
+
+            if (parsed.meta && typeof parsed.meta === "object") {
+                metaState = {
+                    tags: Array.isArray(parsed.meta.tags) ? parsed.meta.tags : metaState.tags,
+                    categories: Array.isArray(parsed.meta.categories) ? parsed.meta.categories : metaState.categories,
+                    ingredients: Array.isArray(parsed.meta.ingredients) ? parsed.meta.ingredients : metaState.ingredients
+                };
+                saveMeta();
+            }
+
+            const existingRecipes = await getAllRecipes();
+            const existingIds = new Set(existingRecipes.map(recipe => recipe.id));
+
+            let importedCount = 0;
+
+            for (const item of incomingRecipes) {
+                const recipeToSave = { ...item };
+
+                if (recipeToSave.id != null && existingIds.has(recipeToSave.id)) {
+                    await updateRecipe(recipeToSave);
+                } else {
+                    delete recipeToSave.id;
+                    await saveRecipe(recipeToSave);
+                }
+                importedCount++;
+            }
+
+            rebuildFilterAndEditorLists();
+            await renderRecipes({ refreshDb: true });
+            showToast(`Uvezeno recepata: ${importedCount}. Mediji moraju biti u folderu media.`, "success");
+        } catch (error) {
+            console.error("Greška pri uvozu bekapa:", error);
+            showToast("Nije moguće uvesti bekap fajl.", "error");
+        }
+    });
+
+    // ==========================================
+    // 14. POČETNO UČITAVANJE
+    // ==========================================
+
+    syncFavoriteToggleUI();
+    renderRatingScale();
+    await renderRecipes({ refreshDb: true });
+    replaceHistory({ page: "home" });
+    showPage("home");
+    console.log("Moj kuvar je uspešno pokrenut.");
+
+});
