@@ -596,14 +596,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     function renderGalleryModal() {
         if (!galleryPhotos.length) return;
         const current = galleryPhotos[galleryIndex];
-        galleryModalImage.src = current.url;
+        setMediaSrc(galleryModalImage, current.url);
         galleryModalImage.alt = current.alt;
         galleryCounter.textContent = `${galleryIndex + 1} / ${galleryPhotos.length}`;
 
         galleryThumbs.innerHTML = "";
         galleryPhotos.forEach((item, idx) => {
             const thumb = document.createElement("img");
-            thumb.src = item.url;
+            setMediaSrc(thumb, item.url);
             thumb.alt = item.alt;
             thumb.className = `gallery-thumb ${idx === galleryIndex ? "is-active" : ""}`;
             thumb.addEventListener("click", () => {
@@ -659,6 +659,40 @@ document.addEventListener("DOMContentLoaded", async () => {
     // ==========================================
     // 5. POMOĆNE FUNKCIJE
     // ==========================================
+
+    // Vraća adresu slike ili videa iz zapisa. Novi zapisi imaju polje "url",
+    // a stari bekap je koristio druga imena polja, pa proveravamo i njih.
+    function mediaRef(media) {
+        if (!media) return "";
+        if (typeof media === "string") return media;
+        return media.url || media.dataUrl || media.fileId || media.src || media.id || "";
+    }
+
+    // Sređuje recept iz starog bekapa u oblik koji sajt koristi.
+    function normalizeImportedRecipe(item) {
+        const recipe = { ...item };
+
+        if (Array.isArray(recipe.photos)) {
+            recipe.photos = recipe.photos.map(photo => ({
+                ...(typeof photo === "object" && photo ? photo : {}),
+                url: mediaRef(photo),
+                name: typeof photo === "object" && photo ? photo.name || "" : ""
+            }));
+        }
+
+        const videoFile = recipe.video?.file;
+        if (videoFile) {
+            recipe.video = {
+                ...recipe.video,
+                file: {
+                    ...(typeof videoFile === "object" ? videoFile : {}),
+                    url: mediaRef(videoFile)
+                }
+            };
+        }
+
+        return recipe;
+    }
 
     function createTextElement(tag, text, className = "") {
         const element = document.createElement(tag);
@@ -987,9 +1021,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
                 const mainIndex = recipe.mainPhotoIndex ?? 0;
                 const photo = recipe.photos?.[mainIndex];
-                if (photo?.url) {
+                if (mediaRef(photo)) {
                     const image = document.createElement("img");
-                    setMediaSrc(image, photo.url);
+                    setMediaSrc(image, mediaRef(photo));
                     image.alt = recipe.name || "Fotografija recepta";
                     image.className = "recipe-card-image";
                     card.appendChild(image);
@@ -1149,19 +1183,19 @@ document.addEventListener("DOMContentLoaded", async () => {
             )
         );
 
-        const validPhotos = (recipe.photos || []).filter(p => p?.url);
+        const validPhotos = (recipe.photos || []).filter(p => mediaRef(p));
         if (validPhotos.length > 0) {
             const rawMainIndex = recipe.mainPhotoIndex ?? 0;
-            const mainPhoto = recipe.photos?.[rawMainIndex]?.url ? recipe.photos[rawMainIndex] : validPhotos[0];
+            const mainPhoto = mediaRef(recipe.photos?.[rawMainIndex]) ? recipe.photos[rawMainIndex] : validPhotos[0];
             const galleryItems = validPhotos.map((p, idx) => ({
-                url: p.url,
+                url: mediaRef(p),
                 alt: p.name || `${recipe.name} – slika ${idx + 1}`
             }));
-            const mainUrl = mainPhoto.url;
+            const mainUrl = mediaRef(mainPhoto);
             const startIdx = Math.max(0, validPhotos.indexOf(mainPhoto));
 
             const image = document.createElement("img");
-            image.src = mainUrl;
+            setMediaSrc(image, mainUrl);
             image.alt = recipe.name || "Fotografija recepta";
             image.className = "recipe-detail-main-image";
             image.addEventListener("click", () => openGalleryModal(galleryItems, startIdx));
@@ -1215,9 +1249,9 @@ document.addEventListener("DOMContentLoaded", async () => {
                 videoLink.rel = "noopener noreferrer";
                 mainCol.appendChild(videoLink);
             }
-            if (recipe.video.file) {
+            if (recipe.video?.file && mediaRef(recipe.video.file)) {
                 const video = document.createElement("video");
-                setMediaSrc(video, recipe.video.file.url);
+                setMediaSrc(video, mediaRef(recipe.video.file));
                 video.controls = true;
                 video.preload = "metadata";
                 video.className = "recipe-detail-video";
@@ -1277,7 +1311,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             container.className = "photo-item";
 
             const image = document.createElement("img");
-            setMediaSrc(image, photo.url);
+            setMediaSrc(image, mediaRef(photo));
             image.alt = photo.name || "Fotografija recepta";
 
             const mainButton = document.createElement("button");
@@ -1446,9 +1480,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         recipeNotes.value = recipe.notes || "";
 
         selectedPhotos = (recipe.photos || []).map(photo => ({
-            name: photo.name,
-            type: photo.type,
-            url: photo.url
+            name: typeof photo === "string" ? "" : photo.name,
+            type: typeof photo === "string" ? "" : photo.type,
+            url: mediaRef(photo)
         }));
         mainPhotoIndex = recipe.mainPhotoIndex ?? 0;
         if (mainPhotoIndex < 0 || mainPhotoIndex >= selectedPhotos.length) mainPhotoIndex = 0;
@@ -1658,7 +1692,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         try {
             const parsed = JSON.parse(await file.text());
-            const incomingRecipes = Array.isArray(parsed?.recipes) ? parsed.recipes : null;
+            const incomingRecipes = Array.isArray(parsed?.recipes)
+                ? parsed.recipes
+                : Array.isArray(parsed)
+                    ? parsed
+                    : null;
 
             if (!incomingRecipes) {
                 showToast("Fajl nije ispravan bekap aplikacije Moj kuvar.", "error");
@@ -1676,24 +1714,43 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const existingRecipes = await getAllRecipes();
             const existingIds = new Set(existingRecipes.map(recipe => recipe.id));
+            // Isti recept se prepoznaje po nazivu i vremenu nastanka, da uvoz
+            // istog fajla dvaput ne pravi duple recepte i duple slike.
+            const existingKeys = new Set(
+                existingRecipes.map(recipe => `${recipe.name || ""}|${recipe.createdAt || ""}`)
+            );
 
             let importedCount = 0;
+            let skippedCount = 0;
 
             for (const item of incomingRecipes) {
-                const recipeToSave = await moveInlineMediaToDrive({ ...item });
+                const recipeToSave = normalizeImportedRecipe(
+                    await moveInlineMediaToDrive({ ...item })
+                );
+                const key = `${recipeToSave.name || ""}|${recipeToSave.createdAt || ""}`;
 
                 if (recipeToSave.id != null && existingIds.has(recipeToSave.id)) {
                     await updateRecipe(recipeToSave);
+                    existingKeys.add(key);
+                } else if (existingKeys.has(key)) {
+                    skippedCount++;
+                    continue;
                 } else {
                     delete recipeToSave.id;
                     await saveRecipe(recipeToSave);
+                    existingKeys.add(key);
                 }
                 importedCount++;
             }
 
             rebuildFilterAndEditorLists();
             await renderRecipes({ refreshDb: true });
-            showToast(`Uvezeno recepata: ${importedCount}.`, "success");
+            showToast(
+                skippedCount
+                    ? `Uvezeno recepata: ${importedCount}. Preskočeno (već postoji): ${skippedCount}.`
+                    : `Uvezeno recepata: ${importedCount}.`,
+                "success"
+            );
         } catch (error) {
             console.error("Greška pri uvozu bekapa:", error);
             showToast("Nije moguće uvesti bekap fajl.", "error");
