@@ -1619,6 +1619,33 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     });
 
+    // Stari bekap je slike i video čuvao u samom JSON fajlu (base64).
+    // Pri uvozu ih prebacujemo na Drive i u zapisu ostavljamo samo ID fajla.
+    async function moveInlineMediaToDrive(value) {
+        if (Array.isArray(value)) {
+            const list = [];
+            for (const item of value) list.push(await moveInlineMediaToDrive(item));
+            return list;
+        }
+
+        if (value && typeof value === "object") {
+            const copy = {};
+            for (const [key, item] of Object.entries(value)) {
+                copy[key] = await moveInlineMediaToDrive(item);
+            }
+            return copy;
+        }
+
+        if (typeof value !== "string" || !value.startsWith("data:")) return value;
+
+        const blob = await (await fetch(value)).blob();
+        const mime = blob.type || "application/octet-stream";
+        const extension = (mime.split("/")[1] || "bin").split(";")[0].replace("jpeg", "jpg");
+        const fileName = `uvoz-${Date.now()}-${Math.random().toString(16).slice(2, 8)}.${extension}`;
+        const uploaded = await uploadMedia(new File([blob], fileName, { type: mime }));
+        return uploaded.url;
+    }
+
     importBackupButton?.addEventListener("click", () => {
         if (!importBackupFileInput) return;
         importBackupFileInput.value = "";
@@ -1653,7 +1680,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             let importedCount = 0;
 
             for (const item of incomingRecipes) {
-                const recipeToSave = { ...item };
+                const recipeToSave = await moveInlineMediaToDrive({ ...item });
 
                 if (recipeToSave.id != null && existingIds.has(recipeToSave.id)) {
                     await updateRecipe(recipeToSave);
