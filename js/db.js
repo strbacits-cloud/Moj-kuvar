@@ -440,12 +440,24 @@ async function trashDriveFiles(ids) {
 
 // Fajlovi u folderu "Moj kuvar" koje ne koristi nijedan recept
 // (na primer duple slike od višestrukog uvoza).
+// Vraća { files, total, usedCount }.
 async function getUnusedMediaFiles() {
     const folder = await ensureFolder();
-    const used = new Set();
-    store.recipes.forEach(recipe => mediaIdsOfRecipe(recipe).forEach(id => used.add(id)));
+    const usedIds = new Set();
+    const usedNames = new Set();
 
-    const unused = [];
+    store.recipes.forEach(recipe => {
+        mediaIdsOfRecipe(recipe).forEach(id => usedIds.add(id));
+
+        (recipe.photos || []).forEach(photo => {
+            if (photo && typeof photo === "object" && photo.name) usedNames.add(photo.name);
+        });
+
+        const video = recipe.video?.file;
+        if (video && typeof video === "object" && video.name) usedNames.add(video.name);
+    });
+
+    const files = [];
     let pageToken = "";
 
     do {
@@ -466,13 +478,19 @@ async function getUnusedMediaFiles() {
 
         (data.files || []).forEach(file => {
             if (file.id === dataFileId) return;
-            if (!used.has(file.id)) unused.push(file);
+            files.push(file);
         });
 
         pageToken = data.nextPageToken || "";
     } while (pageToken);
 
-    return unused;
+    const unused = files.filter(file => !usedIds.has(file.id) && !usedNames.has(file.name));
+
+    return {
+        files: unused,
+        total: files.length,
+        usedCount: files.length - unused.length
+    };
 }
 
 // Pretvara ID fajla sa Drive-a u URL koji pregledač može da prikaže.

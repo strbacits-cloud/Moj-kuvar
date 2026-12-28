@@ -1661,15 +1661,32 @@ document.addEventListener("DOMContentLoaded", async () => {
         cleanMediaButton.disabled = true;
 
         try {
-            const unused = await getUnusedMediaFiles();
+            const { files: unused, total, usedCount } = await getUnusedMediaFiles();
+
+            if (!total) {
+                showToast("Na Drive-u nema slika ni videa u folderu „Moj kuvar“.", "info");
+                return;
+            }
 
             if (!unused.length) {
                 showToast("Na Drive-u nema nekorišćenih slika ni videa.", "info");
                 return;
             }
 
+            // Zaštita: ako sajt ne prepoznaje nijednu sliku kao deo recepta,
+            // ništa se ne briše.
+            if (usedCount === 0) {
+                console.warn("Nijedan fajl nije prepoznat kao deo recepta. Primer recepta:", cachedRecipes[0]);
+                showToast(
+                    "Sajt ne prepoznaje koje slike pripadaju receptima, pa ništa nije obrisano. Javi mi ovo.",
+                    "error"
+                );
+                return;
+            }
+
+            const names = unused.slice(0, 5).map(file => file.name).join(", ");
             const confirmed = await showConfirm(
-                `Na Drive-u ima ${unused.length} fajlova koje nijedan recept ne koristi. Da li da ih obrišem?`
+                `Na Drive-u ima ${unused.length} fajlova koje nijedan recept ne koristi: ${names}${unused.length > 5 ? " i drugi" : ""}. Da li da ih obrišem?`
             );
             if (!confirmed) return;
 
