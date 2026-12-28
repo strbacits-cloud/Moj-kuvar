@@ -384,24 +384,146 @@ function isDriveId(reference) {
         !/^(https?:|blob:|data:|media\/)/.test(reference);
 }
 
+// Slika ili video koji stoji u samom kuvar.json (base64), a nije fajl na Drive-u.
+function isInlineData(reference) {
+    return typeof reference === "string" && reference.startsWith("data:");
+}
+
+// Adresa slike ili videa iz zapisa (stari zapisi koriste druga imena polja).
+function mediaRefOf(media) {
+    if (!media) return "";
+    if (typeof media === "string") return media;
+    return media.url || media.dataUrl || media.fileId || media.src || media.id || "";
+}
+
 // Svi ID-jevi slika i videa koji pripadaju receptu.
 function mediaIdsOfRecipe(recipe) {
     const ids = new Set();
 
     (recipe.photos || []).forEach(photo => {
-        const ref = typeof photo === "string"
-            ? photo
-            : photo?.url || photo?.fileId || photo?.src || photo?.id;
+        const ref = mediaRefOf(photo);
         if (isDriveId(ref)) ids.add(ref);
     });
 
-    const video = recipe.video?.file;
-    const videoRef = typeof video === "string"
-        ? video
-        : video?.url || video?.fileId || video?.src || video?.id;
+    const videoRef = mediaRefOf(recipe.video?.file);
     if (isDriveId(videoRef)) ids.add(videoRef);
 
     return ids;
+}
+
+// Koliko slika i videa još stoji u kuvar.json umesto na Drive-u.
+function countInlineMedia() {
+    let count = 0;
+
+    store.recipes.forEach(recipe => {
+        (recipe.photos || []).forEach(photo => {
+            if (isInlineData(mediaRefOf(photo))) count++;
+        });
+        if (isInlineData(mediaRefOf(recipe.video?.file))) count++;
+    });
+
+    return count;
+}
+
+function dataUrlInfo(dataUrl) {
+    const match = /^data:([^;,]*)(;base64)?,([\s\S]*)$/.exec(dataUrl);
+    if (!match) return null;
+
+    const mime = match[1] || "application/octet-stream";
+
+    if (!match[2]) {
+        return { blob: new Blob([decodeURIComponent(match[3])], { type: mime }), mime };
+    }
+
+    const binary = atob(match[3]);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+    return { blob: new Blob([bytes], { type: mime }), mime };
+}
+
+function mediaExtension(mime, fallback) {
+    const ext = (mime.split("/")[1] || "").split(";")[0].toLowerCase().replace("jpeg", "jpg");
+    return ext || fallback;
+}
+
+// Stariji zapisi drže slike i video u samom kuvar.json (base64).
+// Prebacujemo ih na Drive i u zapisu ostavljamo samo ID fajla.
+// Vraća { moved, failed }.
+async function migrateInlineMedia() {
+    let moved = 0;
+    let failed = 0;
+
+    for (const recipe of store.recipes) {
+        if (Array.isArray(recipe.photos)) {
+            const photos = [];
+
+            for (const photo of recipe.photos) {
+                const ref = mediaRefOf(photo);
+
+                if (!isInlineData(ref)) {
+                    // Uklanjamo staru kopiju base64 ako pored nje postoji fajl na Drive-u.
+                    if (photo && typeof photo === "object" && photo.dataUrl) {
+                        const copy = { ...photo };
+                        delete copy.dataUrl;
+                        photos.push(copy);
+                    } else {
+                        photos.push(photo);
+                    }
+                    continue;
+                }
+
+                try {
+                    const info = dataUrlInfo(ref);
+                    if (!info) throw new Error("Neispravan zapis slike.");
+
+                    const name = (photo && typeof photo === "object" && photo.name) ||
+                        `slika-${Date.now()}-${Math.random().toString(16).slice(2, 8)}.${mediaExtension(info.mime, "png")}`;
+                    const uploaded = await uploadMedia(new File([info.blob], name, { type: info.mime }));
+
+                    photos.push({ name: uploaded.name, type: uploaded.type, url: uploaded.url });
+                    moved++;
+                } catch (error) {
+                    console.error("Slika nije premeštena na Drive:", error);
+                    failed++;
+                    photos.push(photo);
+                }
+            }
+
+            recipe.photos = photos;
+        }
+
+        const videoFile = recipe.video?.file;
+        const videoRef = mediaRefOf(videoFile);
+
+        if (isInlineData(videoRef)) {
+            try {
+                const info = dataUrlInfo(videoRef);
+                if (!info) throw new Error("Neispravan zapis videa.");
+
+                const name = (videoFile && typeof videoFile === "object" && videoFile.name) ||
+                    `video-${Date.now()}-${Math.random().toString(16).slice(2, 8)}.${mediaExtension(info.mime, "mp4")}`;
+                const uploaded = await uploadMedia(new File([info.blob], name, { type: info.mime }));
+
+                recipe.video = {
+                    ...recipe.video,
+                    file: { name: uploaded.name, type: uploaded.type, url: uploaded.url }
+                };
+                moved++;
+            } catch (error) {
+                console.error("Video nije premešten na Drive:", error);
+                failed++;
+            }
+        } else if (videoFile && typeof videoFile === "object" && videoFile.dataUrl) {
+            const copy = { ...videoFile };
+            delete copy.dataUrl;
+            recipe.video = { ...recipe.video, file: copy };
+        }
+    }
+
+    if (moved) await persistStore();
+
+    return { moved, failed };
 }
 
 // Fajl odlazi u korpu na Drive-u i može da se vrati.
@@ -440,21 +562,15 @@ async function trashDriveFiles(ids) {
 
 // Fajlovi u folderu "Moj kuvar" koje ne koristi nijedan recept
 // (na primer duple slike od višestrukog uvoza).
-// Vraća { files, total, usedCount }.
+// Poklapanje ide samo po ID-ju fajla, jer isto ime može imati više fajlova.
+// Vraća { files, total, usedCount, inlineCount }.
 async function getUnusedMediaFiles() {
     const folder = await ensureFolder();
     const usedIds = new Set();
-    const usedNames = new Set();
+    const inlineCount = countInlineMedia();
 
     store.recipes.forEach(recipe => {
         mediaIdsOfRecipe(recipe).forEach(id => usedIds.add(id));
-
-        (recipe.photos || []).forEach(photo => {
-            if (photo && typeof photo === "object" && photo.name) usedNames.add(photo.name);
-        });
-
-        const video = recipe.video?.file;
-        if (video && typeof video === "object" && video.name) usedNames.add(video.name);
     });
 
     const files = [];
@@ -484,12 +600,13 @@ async function getUnusedMediaFiles() {
         pageToken = data.nextPageToken || "";
     } while (pageToken);
 
-    const unused = files.filter(file => !usedIds.has(file.id) && !usedNames.has(file.name));
+    const unused = files.filter(file => !usedIds.has(file.id));
 
     return {
         files: unused,
         total: files.length,
-        usedCount: files.length - unused.length
+        usedCount: files.length - unused.length,
+        inlineCount
     };
 }
 

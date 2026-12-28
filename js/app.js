@@ -675,9 +675,9 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (Array.isArray(recipe.photos)) {
             recipe.photos = recipe.photos.map(photo => ({
-                ...(typeof photo === "object" && photo ? photo : {}),
-                url: mediaRef(photo),
-                name: typeof photo === "object" && photo ? photo.name || "" : ""
+                name: typeof photo === "object" && photo ? photo.name || "" : "",
+                type: typeof photo === "object" && photo ? photo.type || "" : "",
+                url: mediaRef(photo)
             }));
         }
 
@@ -686,7 +686,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             recipe.video = {
                 ...recipe.video,
                 file: {
-                    ...(typeof videoFile === "object" ? videoFile : {}),
+                    name: typeof videoFile === "object" ? videoFile.name || "" : "",
+                    type: typeof videoFile === "object" ? videoFile.type || "" : "",
                     url: mediaRef(videoFile)
                 }
             };
@@ -932,6 +933,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         await waitForGoogleSignIn();
         await openDatabase();
         console.log("MojKuvarDB: Podaci su učitani sa Google Drive-a.");
+
+        // Starije slike stoje u kuvar.json kao base64. Prebacujemo ih na Drive,
+        // da brisanje recepta može da obriše i njegove fajlove.
+        try {
+            const migration = await migrateInlineMedia();
+            if (migration.moved) {
+                showToast(`Slike i video su premešteni na Drive: ${migration.moved}.`, "success");
+            }
+            if (migration.failed) {
+                showToast(`Nije premešteno fajlova: ${migration.failed}.`, "error");
+            }
+        } catch (error) {
+            console.error("Premeštanje slika na Drive nije uspelo:", error);
+            showToast("Slike nisu premeštene na Drive.", "error");
+        }
     } catch (error) {
         console.error("Greška pri otvaranju baze:", error);
         showToast(error.message || "Google Drive nije dostupan.", "error");
@@ -1661,7 +1677,16 @@ document.addEventListener("DOMContentLoaded", async () => {
         cleanMediaButton.disabled = true;
 
         try {
-            const { files: unused, total, usedCount } = await getUnusedMediaFiles();
+            const { files: unused, total, usedCount, inlineCount } = await getUnusedMediaFiles();
+
+            // Dok su slike u kuvar.json, brisanje bi obrisalo pogrešne fajlove.
+            if (inlineCount > 0) {
+                showToast(
+                    `Slike još nisu premeštene na Drive (${inlineCount}). Osveži stranu (Ctrl + F5) pa pokušaj ponovo.`,
+                    "error"
+                );
+                return;
+            }
 
             if (!total) {
                 showToast("Na Drive-u nema slika ni videa u folderu „Moj kuvar“.", "info");
@@ -1686,7 +1711,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const names = unused.slice(0, 5).map(file => file.name).join(", ");
             const confirmed = await showConfirm(
-                `Na Drive-u ima ${unused.length} fajlova koje nijedan recept ne koristi: ${names}${unused.length > 5 ? " i drugi" : ""}. Da li da ih obrišem?`
+                `Na Drive-u ima ${unused.length} fajlova koje nijedan recept ne koristi: ${names}${unused.length > 5 ? " i drugi" : ""}. Da li da ih prebacim u korpu?`
             );
             if (!confirmed) return;
 
