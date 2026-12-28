@@ -36,7 +36,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     const clearFiltersButton = document.getElementById("clearFilters");
 
     const exportBackupButton = document.getElementById("exportBackup");
-    const cleanMediaButton = document.getElementById("cleanMedia");
     const importBackupButton = document.getElementById("importBackup");
     const importBackupFileInput = document.getElementById("importBackupFile");
 
@@ -1610,7 +1609,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             showPage("home");
         } catch (error) {
             console.error("Greška pri čuvanju recepta:", error);
-            showToast("Došlo je do greške prilikom čuvanja recepta.", "error");
+            showToast(error.message || "Došlo je do greške prilikom čuvanja recepta.", "error");
         } finally {
             isSavingRecipe = false;
             saveButton.disabled = false;
@@ -1677,62 +1676,6 @@ document.addEventListener("DOMContentLoaded", async () => {
         } catch (error) {
             console.error("Greška pri izvozu bekapa:", error);
             showToast("Nije moguće izvesti bekap.", "error");
-        }
-    });
-
-    // Briše sa Drive-a fajlove koje nijedan recept ne koristi
-    // (na primer duple slike od više uvoza).
-    cleanMediaButton?.addEventListener("click", async () => {
-        if (cleanMediaButton.disabled) return;
-        cleanMediaButton.disabled = true;
-
-        try {
-            const { files: unused, total, usedCount, inlineCount } = await getUnusedMediaFiles();
-
-            // Dok su slike u kuvar.json, brisanje bi obrisalo pogrešne fajlove.
-            if (inlineCount > 0) {
-                showToast(
-                    `Slike još nisu premeštene na Drive (${inlineCount}). Osveži stranu (Ctrl + F5) pa pokušaj ponovo.`,
-                    "error"
-                );
-                return;
-            }
-
-            if (!total) {
-                showToast("Na Drive-u nema slika ni videa u folderu „Moj kuvar“.", "info");
-                return;
-            }
-
-            if (!unused.length) {
-                showToast("Na Drive-u nema nekorišćenih slika ni videa.", "info");
-                return;
-            }
-
-            // Zaštita: ako sajt ne prepoznaje nijednu sliku kao deo recepta,
-            // ništa se ne briše.
-            if (usedCount === 0) {
-                console.warn("Nijedan fajl nije prepoznat kao deo recepta. Primer recepta:", cachedRecipes[0]);
-                showToast(
-                    "Sajt ne prepoznaje koje slike pripadaju receptima, pa ništa nije obrisano. Javi mi ovo.",
-                    "error"
-                );
-                return;
-            }
-
-            const names = unused.slice(0, 5).map(file => file.name).join(", ");
-            const confirmed = await showConfirm(
-                `Na Drive-u ima ${unused.length} fajlova koje nijedan recept ne koristi: ${names}${unused.length > 5 ? " i drugi" : ""}. Da li da ih prebacim u korpu?`
-            );
-            if (!confirmed) return;
-
-            showToast("Brišem nekorišćene fajlove...", "info");
-            const removed = await trashDriveFiles(unused.map(file => file.id));
-            showToast(`Obrisano fajlova: ${removed}. Nalaze se u korpi na Drive-u.`, "success");
-        } catch (error) {
-            console.error("Greška pri brisanju nekorišćenih fajlova:", error);
-            showToast("Brisanje nekorišćenih fajlova nije uspelo.", "error");
-        } finally {
-            cleanMediaButton.disabled = false;
         }
     });
 

@@ -14,6 +14,8 @@ let tokenExpiresAt = 0;
 let tokenClient = null;
 let folderId = null;
 let dataFileId = null;
+// Vreme poslednje izmene kuvar.json koju je ovaj tab video.
+let dataFileModifiedTime = null;
 
 const mediaUrlCache = new Map();
 let store = { meta: null, recipes: [] };
@@ -171,6 +173,8 @@ async function waitForGoogleSignIn() {
 async function driveFetch(url, options = {}) {
     const response = await fetch(url, {
         ...options,
+        // Bez keša: uvek se čita poslednja verzija sa Drive-a.
+        cache: "no-store",
         headers: {
             ...(options.headers || {}),
             Authorization: `Bearer ${accessToken}`
@@ -188,9 +192,10 @@ async function findDriveFile(query) {
     const params = new URLSearchParams({
         q: query,
         spaces: "drive",
-        fields: "files(id,name)",
+        fields: "files(id,name,modifiedTime)",
         pageSize: "10",
-        orderBy: "createdTime"
+        // Najnoviji fajl prvi: ako postoji stara kopija, koristi se nova.
+        orderBy: "modifiedTime desc"
     });
 
     const response = await driveFetch(`${DRIVE_FILES_API}?${params}`);
@@ -254,6 +259,7 @@ async function openDatabase() {
     }
 
     dataFileId = existing.id;
+    dataFileModifiedTime = existing.modifiedTime || null;
 
     const response = await driveFetch(`${DRIVE_FILES_API}/${dataFileId}?alt=media`);
 
@@ -277,7 +283,7 @@ async function persistStore() {
 
     if (!dataFileId) {
         const folder = await ensureFolder();
-        const response = await driveFetch(`${DRIVE_UPLOAD_API}?uploadType=multipart&fields=id`, {
+        const response = await driveFetch(`${DRIVE_UPLOAD_API}?uploadType=multipart&fields=id,modifiedTime`, {
             method: "POST",
             body: multipartBody({ name: DRIVE_DATA_NAME, parents: [folder] }, content)
         });
@@ -288,18 +294,35 @@ async function persistStore() {
 
         const created = await response.json();
         dataFileId = created.id;
+        dataFileModifiedTime = created.modifiedTime || null;
         return;
     }
 
-    const response = await driveFetch(`${DRIVE_UPLOAD_API}/${dataFileId}?uploadType=media`, {
+    // Zaštita od prepisivanja: ako je drugi tab ili uređaj sačuvao novije podatke,
+    // ovaj tab ne sme da prepiše te izmene starom kopijom.
+    if (dataFileModifiedTime) {
+        const check = await driveFetch(`${DRIVE_FILES_API}/${dataFileId}?fields=modifiedTime`);
+
+        if (check.ok) {
+            const remote = await check.json();
+
+            if (remote.modifiedTime && remote.modifiedTime !== dataFileModifiedTime) {
+                throw new Error("Recepti su izmenjeni na drugom mestu. Osveži stranu (Ctrl + F5) pa pokušaj ponovo.");
+            }
+        }
+    }
+
+    const response = await driveFetch(`${DRIVE_UPLOAD_API}/${dataFileId}?uploadType=multipart&fields=id,modifiedTime`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: content
+        body: multipartBody({ name: DRIVE_DATA_NAME }, content)
     });
 
     if (!response.ok) {
         throw new Error(`Čuvanje nije uspelo (${response.status}).`);
     }
+
+    const updated = await response.json();
+    dataFileModifiedTime = updated.modifiedTime || null;
 }
 
 function nextRecipeId() {
