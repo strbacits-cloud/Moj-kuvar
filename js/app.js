@@ -948,6 +948,16 @@ document.addEventListener("DOMContentLoaded", async () => {
             console.error("Premeštanje slika na Drive nije uspelo:", error);
             showToast("Slike nisu premeštene na Drive.", "error");
         }
+
+        // Slike i video koji su ručno obrisani na Drive-u uklanjaju se iz recepata.
+        try {
+            const removedRefs = await pruneMissingMedia();
+            if (removedRefs) {
+                showToast(`Uklonjeno slika i videa kojih nema na Drive-u: ${removedRefs}.`, "info");
+            }
+        } catch (error) {
+            console.error("Provera slika na Drive-u nije uspela:", error);
+        }
     } catch (error) {
         console.error("Greška pri otvaranju baze:", error);
         showToast(error.message || "Google Drive nije dostupan.", "error");

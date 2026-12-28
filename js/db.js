@@ -332,8 +332,22 @@ async function updateRecipe(recipe) {
         throw new Error("Recept ne postoji.");
     }
 
+    const previous = store.recipes[index];
     store.recipes[index] = { ...recipe };
     await persistStore();
+
+    // Slike i video koje recept više ne koristi (uklonjene u formi ili zamenjene)
+    // idu u korpu na Drive-u.
+    const keptIds = mediaIdsOfRecipe(recipe);
+
+    for (const fileId of mediaIdsOfRecipe(previous)) {
+        if (keptIds.has(fileId)) continue;
+        try {
+            await trashDriveFile(fileId);
+        } catch (error) {
+            console.error("Stari medij nije obrisan:", error);
+        }
+    }
 }
 
 // Brisanje recepta. Zajedno sa receptom brišu se i njegove slike i video.
@@ -560,19 +574,9 @@ async function trashDriveFiles(ids) {
     return removed;
 }
 
-// Fajlovi u folderu "Moj kuvar" koje ne koristi nijedan recept
-// (na primer duple slike od višestrukog uvoza).
-// Poklapanje ide samo po ID-ju fajla, jer isto ime može imati više fajlova.
-// Vraća { files, total, usedCount, inlineCount }.
-async function getUnusedMediaFiles() {
+// Svi fajlovi u folderu "Moj kuvar" (bez kuvar.json).
+async function listFolderMediaFiles() {
     const folder = await ensureFolder();
-    const usedIds = new Set();
-    const inlineCount = countInlineMedia();
-
-    store.recipes.forEach(recipe => {
-        mediaIdsOfRecipe(recipe).forEach(id => usedIds.add(id));
-    });
-
     const files = [];
     let pageToken = "";
 
@@ -600,6 +604,22 @@ async function getUnusedMediaFiles() {
         pageToken = data.nextPageToken || "";
     } while (pageToken);
 
+    return files;
+}
+
+// Fajlovi u folderu "Moj kuvar" koje ne koristi nijedan recept
+// (na primer duple slike od višestrukog uvoza).
+// Poklapanje ide samo po ID-ju fajla, jer isto ime može imati više fajlova.
+// Vraća { files, total, usedCount, inlineCount }.
+async function getUnusedMediaFiles() {
+    const usedIds = new Set();
+    const inlineCount = countInlineMedia();
+
+    store.recipes.forEach(recipe => {
+        mediaIdsOfRecipe(recipe).forEach(id => usedIds.add(id));
+    });
+
+    const files = await listFolderMediaFiles();
     const unused = files.filter(file => !usedIds.has(file.id));
 
     return {
@@ -608,6 +628,48 @@ async function getUnusedMediaFiles() {
         usedCount: files.length - unused.length,
         inlineCount
     };
+}
+
+// Kada se slike obrišu ručno na Drive-u, recepti pokazuju na fajlove kojih više nema.
+// Takve slike i video uklanjamo iz zapisa. Vraća broj uklonjenih stavki.
+async function pruneMissingMedia() {
+    const existing = new Set((await listFolderMediaFiles()).map(file => file.id));
+    let removed = 0;
+    let changed = false;
+
+    store.recipes.forEach(recipe => {
+        if (Array.isArray(recipe.photos)) {
+            const photos = recipe.photos.filter(photo => {
+                const ref = mediaRefOf(photo);
+                if (!isDriveId(ref) || existing.has(ref)) return true;
+                removed++;
+                changed = true;
+                return false;
+            });
+
+            if (photos.length !== recipe.photos.length) {
+                recipe.photos = photos;
+
+                if (!photos.length) {
+                    recipe.mainPhotoIndex = null;
+                } else if (!(recipe.mainPhotoIndex < photos.length)) {
+                    recipe.mainPhotoIndex = 0;
+                }
+            }
+        }
+
+        const videoRef = mediaRefOf(recipe.video?.file);
+
+        if (isDriveId(videoRef) && !existing.has(videoRef)) {
+            recipe.video = { ...recipe.video, file: null };
+            removed++;
+            changed = true;
+        }
+    });
+
+    if (changed) await persistStore();
+
+    return removed;
 }
 
 // Pretvara ID fajla sa Drive-a u URL koji pregledač može da prikaže.
