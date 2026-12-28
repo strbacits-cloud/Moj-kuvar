@@ -42,6 +42,37 @@ function loadGoogleLibrary() {
     });
 }
 
+const TOKEN_CACHE_KEY = "mojKuvarToken_v1";
+
+// Token traje oko 1 sat. Čuvamo ga u sessionStorage, da osvežavanje
+// strane u istom tabu ne traži ponovnu prijavu.
+function saveTokenToCache() {
+    try {
+        sessionStorage.setItem(TOKEN_CACHE_KEY, JSON.stringify({
+            token: accessToken,
+            expiresAt: tokenExpiresAt
+        }));
+    } catch (error) {
+        // sessionStorage nije dostupan: prijava će tražiti ponovo.
+    }
+}
+
+function restoreTokenFromCache() {
+    try {
+        const raw = sessionStorage.getItem(TOKEN_CACHE_KEY);
+        if (!raw) return false;
+
+        const saved = JSON.parse(raw);
+        if (!saved?.token || !saved?.expiresAt || Date.now() >= saved.expiresAt) return false;
+
+        accessToken = saved.token;
+        tokenExpiresAt = saved.expiresAt;
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
 function hasValidToken() {
     return Boolean(accessToken) && Date.now() < tokenExpiresAt;
 }
@@ -63,6 +94,7 @@ async function requestAccessToken(promptMode) {
                 accessToken = response.access_token;
                 const lifetime = Number(response.expires_in) || 3600;
                 tokenExpiresAt = Date.now() + (lifetime - 60) * 1000;
+                saveTokenToCache();
                 resolve(accessToken);
             },
             error_callback: error => {
@@ -74,9 +106,28 @@ async function requestAccessToken(promptMode) {
     });
 }
 
+// Tiha prijava: Google je već dobio dozvolu, pa pokušavamo bez prozora.
+function trySilentSignIn() {
+    return new Promise(resolve => {
+        const timer = setTimeout(() => resolve(false), 4000);
+
+        requestAccessToken("")
+            .then(() => {
+                clearTimeout(timer);
+                resolve(true);
+            })
+            .catch(() => {
+                clearTimeout(timer);
+                resolve(false);
+            });
+    });
+}
+
 // Prikazuje ekran sa dugmetom za prijavu dok korisnik ne odobri pristup.
-function waitForGoogleSignIn() {
-    if (hasValidToken()) return Promise.resolve(true);
+async function waitForGoogleSignIn() {
+    if (restoreTokenFromCache() && hasValidToken()) return true;
+
+    if (await trySilentSignIn()) return true;
 
     return new Promise(resolve => {
         const gate = document.createElement("div");
