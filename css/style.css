@@ -1567,3 +1567,608 @@ header h1 {
         padding: 8px 8px;
     }
 }
+
+
+/* ========================================
+   DIZAJN v14: zaglavlje, kartice, stranica
+   recepta, deljenje, režim kuvanja, štampa
+======================================== */
+
+/* --- Zaglavlje i tema --- */
+
+header {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+}
+
+.theme-toggle {
+    margin: 0;
+    padding: 8px 13px;
+    font-size: 17px;
+    line-height: 1;
+    background: rgba(255, 255, 255, 0.16);
+    color: #fff;
+    border-radius: 999px;
+    flex-shrink: 0;
+}
+
+.theme-toggle:hover {
+    background: rgba(255, 255, 255, 0.3);
+}
+
+
+/* --- Kartice: slika preko cele širine, ista visina --- */
+
+.recipe-card {
+    padding: 0 0 12px;
+    overflow: hidden;
+    border: 1px solid #e7e3d8;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
+}
+
+.recipe-card-image {
+    height: 170px;
+    margin: 0;
+    border-radius: 0;
+    display: block;
+    background: #eef2ea;
+}
+
+.recipe-card-top {
+    margin: 12px 14px 0;
+    gap: 6px;
+}
+
+.recipe-card h3 {
+    font-size: 17px;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.recipe-card > p {
+    margin: 4px 14px 0;
+}
+
+.recipe-card p.recipe-card-meta {
+    font-size: 13px;
+    color: #6f7469;
+}
+
+.recipe-badges {
+    margin: 10px 14px 0;
+    padding-top: 10px;
+    border-top: 1px solid #efece2;
+}
+
+.recipe-card:hover {
+    border-color: #cfd8c8;
+}
+
+
+/* --- Filter „Omiljeno" pored pretrage --- */
+
+.recipes-toolbar {
+    grid-template-columns: minmax(0, 1fr) 190px auto;
+}
+
+.fav-filter-btn {
+    margin: 0;
+    padding: 10px 14px;
+    background: #f7f5f0;
+    color: #526b4b;
+    border: 1px solid #d5d2c8;
+    font-weight: bold;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+.fav-filter-btn:hover {
+    background: #ece8dc;
+    color: #3f5639;
+}
+
+.fav-filter-btn.is-active {
+    background: #f6efe0;
+    border-color: #d49b12;
+    color: #7a5812;
+}
+
+
+/* --- Stranica recepta --- */
+
+.details-header {
+    margin-top: 18px;
+}
+
+.details-header h2 {
+    margin-top: 0;
+    font-size: 32px;
+    line-height: 1.2;
+}
+
+.details-stats {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 14px;
+}
+
+.detail-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 92px;
+    padding: 10px 14px;
+    background: #f7f5f0;
+    border-radius: 10px;
+}
+
+.detail-stat-value {
+    font-size: 19px;
+    font-weight: bold;
+    color: #3f5639;
+}
+
+.detail-stat-label {
+    font-size: 11.5px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #777;
+}
+
+.details-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.details-mains-note {
+    margin-top: 14px;
+    font-size: 13px;
+    color: #6f7469;
+}
+
+.print-button {
+    background: #7b8794;
+}
+
+.print-button:hover {
+    background: #5f6a76;
+}
+
+.share-button {
+    background: #3f6b8a;
+}
+
+.share-button:hover {
+    background: #325771;
+}
+
+.cook-button {
+    background: #b3541e;
+}
+
+.cook-button:hover {
+    background: #91420f;
+}
+
+
+/* --- Prozor za deljenje --- */
+
+.share-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.share-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.share-dialog {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 420px;
+    background: #fff;
+    border-radius: 14px;
+    padding: 18px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.3);
+}
+
+.share-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+}
+
+.share-top h3 {
+    margin: 0;
+    font-size: 19px;
+    color: #526b4b;
+}
+
+.share-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.share-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: #f7f5f0;
+    color: #333;
+    font-size: 15px;
+    font-weight: bold;
+    text-align: left;
+    text-decoration: none;
+    border: none;
+    cursor: pointer;
+}
+
+.share-item:hover {
+    background: #ece8dc;
+    color: #222;
+}
+
+.share-item span {
+    font-size: 18px;
+}
+
+
+/* --- Režim kuvanja --- */
+
+.cooking-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(20, 25, 18, 0.94);
+}
+
+.cooking-dialog {
+    width: 100%;
+    max-width: 720px;
+    background: #fff;
+    border-radius: 16px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+}
+
+.cooking-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.cooking-counter {
+    font-size: 15px;
+    font-weight: bold;
+    color: #526b4b;
+}
+
+.cooking-close {
+    margin: 0;
+    padding: 8px 14px;
+    background: #eef2ea;
+    color: #3f5639;
+}
+
+.cooking-step-text {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.6;
+    min-height: 40vh;
+}
+
+.cooking-actions {
+    display: flex;
+    gap: 10px;
+}
+
+.cooking-actions button {
+    margin: 0;
+    flex: 1;
+}
+
+
+/* --- Tableti i telefoni --- */
+
+@media (max-width: 820px) {
+    .recipes-toolbar {
+        grid-template-columns: 1fr;
+    }
+
+    .fav-filter-btn {
+        min-height: 44px;
+    }
+}
+
+@media (max-width: 600px) {
+    header {
+        gap: 10px;
+    }
+
+    .theme-toggle {
+        padding: 6px 10px;
+        font-size: 15px;
+    }
+
+    .recipe-card {
+        padding-bottom: 10px;
+    }
+
+    .recipe-card-image {
+        height: 112px;
+    }
+
+    .recipe-card-top {
+        margin: 9px 10px 0;
+    }
+
+    .recipe-card h3 {
+        font-size: 14.5px;
+    }
+
+    .recipe-card > p {
+        margin: 3px 10px 0;
+    }
+
+    .recipe-badges {
+        margin: 8px 10px 0;
+        padding-top: 8px;
+    }
+
+    .details-header h2 {
+        font-size: 24px;
+    }
+
+    .detail-stat {
+        min-width: 78px;
+        padding: 8px 10px;
+    }
+
+    .detail-stat-value {
+        font-size: 16px;
+    }
+
+    .share-dialog {
+        padding: 14px;
+    }
+
+    .cooking-dialog {
+        padding: 16px;
+    }
+
+    .cooking-step-text {
+        font-size: 19px;
+        min-height: auto;
+    }
+}
+
+
+/* --- Štampa (samo recept, bez dugmadi) --- */
+
+@media print {
+    header,
+    footer,
+    .details-actions,
+    .mobile-filter-btn,
+    .toast-stack,
+    .share-modal,
+    .cooking-modal,
+    .confirm-modal,
+    .gallery-modal {
+        display: none !important;
+    }
+
+    body {
+        background: #fff;
+        color: #000;
+    }
+
+    main {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+    }
+
+    #homePage,
+    #recipeEditor {
+        display: none !important;
+    }
+
+    #recipeDetails {
+        max-width: none;
+        margin: 0;
+        padding: 0;
+        box-shadow: none;
+        border-radius: 0;
+    }
+
+    .details-header h2 {
+        font-size: 26px;
+    }
+
+    .detail-stat {
+        min-width: 0;
+        padding: 0 16px 0 0;
+        background: none;
+    }
+
+    .details-ingredients-col {
+        position: static;
+        background: none;
+        padding: 0;
+    }
+
+    .details-body-grid {
+        gap: 18px;
+    }
+
+    .recipe-detail-main-image {
+        max-height: 260px;
+    }
+
+    .gallery-link-btn {
+        display: none;
+    }
+
+    .badge {
+        background: none;
+        border: 1px solid #999;
+    }
+}
+
+
+/* --- Tamna tema --- */
+
+html.dark body {
+    background: #14180f;
+    color: #e6e8e3;
+}
+
+html.dark header {
+    background: #24301f;
+}
+
+html.dark .welcome,
+html.dark .recipes,
+html.dark #recipeEditor,
+html.dark #recipeDetails,
+html.dark .categories,
+html.dark .recipe-card,
+html.dark .confirm-dialog,
+html.dark .share-dialog,
+html.dark .cooking-dialog,
+html.dark .meta-modal-dialog,
+html.dark .drive-gate-card {
+    background: #1f251b;
+    color: #e6e8e3;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+html.dark .recipe-card {
+    border-color: #333b2c;
+}
+
+html.dark header h1,
+html.dark .recipes-header h2,
+html.dark #recipeDetails h2,
+html.dark #recipeDetails h3,
+html.dark .categories-header h2,
+html.dark .editor-header h2,
+html.dark .share-top h3 {
+    color: #c9dcba;
+}
+
+html.dark p,
+html.dark li,
+html.dark label,
+html.dark legend {
+    color: #dfe3d8;
+}
+
+html.dark .recipe-card p,
+html.dark .results-summary,
+html.dark .help-text,
+html.dark .welcome-compact p,
+html.dark .recipe-card p.recipe-card-meta,
+html.dark .details-mains-note,
+html.dark .detail-stat-label {
+    color: #b3b9ab;
+}
+
+html.dark input,
+html.dark select,
+html.dark textarea {
+    background: #161b13;
+    color: #e6e8e3;
+    border-color: #3a4433;
+}
+
+html.dark .recipes-toolbar {
+    background: #1f251b;
+}
+
+html.dark .badge {
+    background: #2c3626;
+    color: #cfe0c2;
+}
+
+html.dark .badge-rating {
+    background: #3a3220;
+    color: #f0cd88;
+}
+
+html.dark .detail-stat,
+html.dark .details-ingredients-col,
+html.dark .details-summary,
+html.dark .share-item,
+html.dark .meta-item-row,
+html.dark .fav-filter-btn {
+    background: #262d21;
+}
+
+html.dark .share-item {
+    color: #e6e8e3;
+}
+
+html.dark .share-item:hover,
+html.dark .fav-filter-btn:hover {
+    background: #313a2a;
+}
+
+html.dark .detail-stat-value,
+html.dark .fav-filter-btn {
+    color: #c9dcba;
+}
+
+html.dark .fav-filter-btn.is-active {
+    background: #3a3220;
+    border-color: #d49b12;
+    color: #f0cd88;
+}
+
+html.dark .category-option:hover,
+html.dark .link-button:hover,
+html.dark .favorite-star-btn:hover,
+html.dark .cooking-close,
+html.dark .filter-close-btn {
+    background: #2b3425;
+    color: #c9dcba;
+}
+
+html.dark .recipe-badges,
+html.dark .filter-group {
+    border-color: #333b2c;
+}
+
+html.dark footer {
+    color: #8f968a;
+}

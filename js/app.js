@@ -29,6 +29,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const sortSelect = document.getElementById("sortSelect");
     const recipeCountSummary = document.getElementById("recipeCountSummary");
     const resultsSummary = document.getElementById("resultsSummary");
+    const favoritesFilterButton = document.getElementById("toggleFavorites");
+    const themeToggleButton = document.getElementById("themeToggle");
 
     const tagFiltersContainer = document.getElementById("tagFilters");
     const categoryFiltersContainer = document.getElementById("categoryFilters");
@@ -1005,6 +1007,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const recipes = cachedRecipes;
             rebuildFilterAndEditorLists(recipes);
+            syncFavoriteFilterButton();
 
             if (recipeCountSummary) {
                 recipeCountSummary.textContent = `${recipes.length} ${recipes.length === 1 ? "recept" : "recepata"}`;
@@ -1088,12 +1091,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                 }
                 card.appendChild(topRow);
 
-                card.appendChild(createTextElement("p", recipe.category || "Bez kategorije"));
+                const metaParts = [];
+                if (recipe.category) metaParts.push(recipe.category);
+                if (recipe.preparationTime) metaParts.push(`⏱ ${recipe.preparationTime} min`);
+                if (recipe.servings) metaParts.push(`🍽 ${recipe.servings}`);
                 card.appendChild(
-                    createTextElement(
-                        "p",
-                        recipe.preparationTime ? `⏱ ${recipe.preparationTime} min` : "Vreme pripreme nije navedeno"
-                    )
+                    createTextElement("p", metaParts.join(" · ") || "Bez kategorije", "recipe-card-meta")
                 );
 
                 const badges = document.createElement("div");
@@ -1127,6 +1130,239 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     // ==========================================
+    // 7b. TAMNA TEMA
+    // ==========================================
+
+    const THEME_STORAGE_KEY = "mojKuvarTheme_v1";
+    let currentTheme = localStorage.getItem(THEME_STORAGE_KEY) === "dark" ? "dark" : "light";
+
+    function applyTheme(theme) {
+        const dark = theme === "dark";
+        document.documentElement.classList.toggle("dark", dark);
+        if (!themeToggleButton) return;
+        themeToggleButton.textContent = dark ? "☀️" : "🌙";
+        themeToggleButton.setAttribute("aria-pressed", String(dark));
+        themeToggleButton.setAttribute(
+            "aria-label",
+            dark ? "Uključi svetlu temu" : "Uključi tamnu temu"
+        );
+    }
+
+    applyTheme(currentTheme);
+
+    themeToggleButton?.addEventListener("click", () => {
+        currentTheme = currentTheme === "dark" ? "light" : "dark";
+        localStorage.setItem(THEME_STORAGE_KEY, currentTheme);
+        applyTheme(currentTheme);
+    });
+
+    // ==========================================
+    // 7c. DELJENJE RECEPTA (Viber, WhatsApp, ...)
+    // ==========================================
+
+    const shareModal = document.createElement("div");
+    shareModal.className = "share-modal";
+    shareModal.hidden = true;
+    shareModal.innerHTML = `
+        <div class="share-backdrop"></div>
+        <div class="share-dialog" role="dialog" aria-modal="true" aria-labelledby="shareDialogTitle">
+            <div class="share-top">
+                <h3 id="shareDialogTitle">Pošalji recept</h3>
+                <button type="button" class="gallery-close-btn share-close" aria-label="Zatvori">✕</button>
+            </div>
+            <div class="share-list">
+                <button type="button" class="share-item" data-share="system"><span>📱</span>Podeli preko telefona</button>
+                <a class="share-item" data-share="whatsapp" target="_blank" rel="noopener noreferrer"><span>🟢</span>WhatsApp</a>
+                <a class="share-item" data-share="viber"><span>🟣</span>Viber</a>
+                <a class="share-item" data-share="facebook" target="_blank" rel="noopener noreferrer"><span>🔵</span>Facebook</a>
+                <a class="share-item" data-share="telegram" target="_blank" rel="noopener noreferrer"><span>✈️</span>Telegram</a>
+                <a class="share-item" data-share="email"><span>✉️</span>E-pošta</a>
+                <a class="share-item" data-share="sms"><span>💬</span>SMS poruka</a>
+                <button type="button" class="share-item" data-share="copy"><span>🔗</span>Kopiraj link</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(shareModal);
+
+    let shareText = "";
+    let shareUrl = "";
+
+    function getShareUrl() {
+        const guestPart = new URLSearchParams(location.search).get("gost") ? "?gost=1" : "";
+        return `${location.origin}${location.pathname}${guestPart}`;
+    }
+
+    function closeShareMenu() {
+        shareModal.hidden = true;
+        document.body.style.overflow = "";
+    }
+
+    function openShareMenu(recipe) {
+        const name = recipe.name || "Recept";
+        shareUrl = getShareUrl();
+        shareText = `${name} – iz mog kuvara\n${shareUrl}`;
+
+        const encodedText = encodeURIComponent(shareText);
+        const encodedUrl = encodeURIComponent(shareUrl);
+        const encodedName = encodeURIComponent(name);
+        const links = {
+            whatsapp: `https://wa.me/?text=${encodedText}`,
+            viber: `viber://forward?text=${encodedText}`,
+            facebook: `https://www.facebook.com/sharer/sharer.php?u=${encodedUrl}`,
+            telegram: `https://t.me/share/url?url=${encodedUrl}&text=${encodedName}`,
+            email: `mailto:?subject=${encodedName}&body=${encodedText}`,
+            sms: `sms:?&body=${encodedText}`
+        };
+
+        shareModal.querySelectorAll("[data-share]").forEach(element => {
+            const key = element.dataset.share;
+            if (links[key]) element.href = links[key];
+        });
+
+        shareModal.hidden = false;
+        document.body.style.overflow = "hidden";
+        shareModal.querySelector(".share-close").focus();
+    }
+
+    async function copyShareLink() {
+        try {
+            await navigator.clipboard.writeText(shareText);
+            showToast("Tekst i link su kopirani.", "success");
+        } catch {
+            showToast("Kopiranje nije uspelo.", "error");
+        }
+    }
+
+    shareModal.addEventListener("click", async event => {
+        const target = event.target.closest("[data-share]");
+        if (!target) {
+            if (event.target.classList.contains("share-backdrop")) closeShareMenu();
+            return;
+        }
+
+        const key = target.dataset.share;
+
+        if (key === "copy") {
+            event.preventDefault();
+            await copyShareLink();
+            closeShareMenu();
+            return;
+        }
+
+        if (key === "system") {
+            event.preventDefault();
+            if (navigator.share) {
+                try {
+                    await navigator.share({ title: "Moj kuvar", text: shareText, url: shareUrl });
+                } catch {
+                    // Korisnik je otkazao deljenje.
+                }
+            } else {
+                await copyShareLink();
+            }
+            closeShareMenu();
+            return;
+        }
+
+        setTimeout(closeShareMenu, 300);
+    });
+
+    shareModal.querySelector(".share-close").addEventListener("click", closeShareMenu);
+
+    // ==========================================
+    // 7d. REŽIM KUVANJA (korak po korak)
+    // ==========================================
+
+    const cookingModal = document.createElement("div");
+    cookingModal.className = "cooking-modal";
+    cookingModal.hidden = true;
+    cookingModal.innerHTML = `
+        <div class="cooking-dialog" role="dialog" aria-modal="true" aria-label="Režim kuvanja">
+            <div class="cooking-top">
+                <span class="cooking-counter" id="cookingCounter"></span>
+                <button type="button" class="cooking-close" id="cookingClose" aria-label="Zatvori režim kuvanja">✕</button>
+            </div>
+            <p class="cooking-step-text" id="cookingStepText"></p>
+            <div class="cooking-actions">
+                <button type="button" id="cookingPrev">← Nazad</button>
+                <button type="button" id="cookingNext">Dalje →</button>
+            </div>
+        </div>
+    `;
+    document.body.appendChild(cookingModal);
+
+    let cookingSteps = [];
+    let cookingIndex = 0;
+    let cookingWakeLock = null;
+
+    function splitSteps(text) {
+        return String(text || "")
+            .split(/\r?\n/)
+            .map(line => line.trim())
+            .filter(Boolean);
+    }
+
+    function renderCookingStep() {
+        const total = cookingSteps.length;
+        cookingModal.querySelector("#cookingCounter").textContent = `Korak ${cookingIndex + 1} od ${total}`;
+        cookingModal.querySelector("#cookingStepText").textContent = cookingSteps[cookingIndex] || "";
+        cookingModal.querySelector("#cookingPrev").disabled = cookingIndex === 0;
+        cookingModal.querySelector("#cookingNext").textContent =
+            cookingIndex === total - 1 ? "Završi ✓" : "Dalje →";
+    }
+
+    async function openCookingMode(recipe) {
+        cookingSteps = splitSteps(recipe.preparation);
+        if (cookingSteps.length === 0) {
+            showToast("Postupak pripreme nije unet.", "error");
+            return;
+        }
+        cookingIndex = 0;
+        renderCookingStep();
+        cookingModal.hidden = false;
+        document.body.style.overflow = "hidden";
+        try {
+            if ("wakeLock" in navigator) cookingWakeLock = await navigator.wakeLock.request("screen");
+        } catch {
+            // Ekran se može ugasiti; nije greška.
+        }
+    }
+
+    function closeCookingMode() {
+        cookingModal.hidden = true;
+        document.body.style.overflow = "";
+        if (cookingWakeLock) {
+            cookingWakeLock.release().catch(() => {});
+            cookingWakeLock = null;
+        }
+    }
+
+    cookingModal.querySelector("#cookingPrev").addEventListener("click", () => {
+        if (cookingIndex > 0) {
+            cookingIndex--;
+            renderCookingStep();
+        }
+    });
+
+    cookingModal.querySelector("#cookingNext").addEventListener("click", () => {
+        if (cookingIndex < cookingSteps.length - 1) {
+            cookingIndex++;
+            renderCookingStep();
+            return;
+        }
+        closeCookingMode();
+    });
+
+    cookingModal.querySelector("#cookingClose").addEventListener("click", closeCookingMode);
+
+    document.addEventListener("keydown", event => {
+        if (cookingModal.hidden) return;
+        if (event.key === "Escape") closeCookingMode();
+        if (event.key === "ArrowRight") cookingModal.querySelector("#cookingNext").click();
+        if (event.key === "ArrowLeft") cookingModal.querySelector("#cookingPrev").click();
+    });
+
+    // ==========================================
     // 8. DETALJAN PRIKAZ RECEPTA
     // ==========================================
 
@@ -1149,6 +1385,29 @@ document.addEventListener("DOMContentLoaded", async () => {
             history.back();
         });
         actions.appendChild(backButton);
+
+        const printButton = document.createElement("button");
+        printButton.type = "button";
+        printButton.className = "print-button";
+        printButton.textContent = "🖨 Štampaj";
+        printButton.addEventListener("click", () => window.print());
+        actions.appendChild(printButton);
+
+        const shareButton = document.createElement("button");
+        shareButton.type = "button";
+        shareButton.className = "share-button";
+        shareButton.textContent = "📤 Pošalji";
+        shareButton.addEventListener("click", () => openShareMenu(recipe));
+        actions.appendChild(shareButton);
+
+        if (splitSteps(recipe.preparation).length > 0) {
+            const cookButton = document.createElement("button");
+            cookButton.type = "button";
+            cookButton.className = "cook-button";
+            cookButton.textContent = "👩‍🍳 Kuvaj";
+            cookButton.addEventListener("click", () => openCookingMode(recipe));
+            actions.appendChild(cookButton);
+        }
 
         if (!guestMode) {
             const favButton = document.createElement("button");
@@ -1192,39 +1451,36 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         recipeDetails.appendChild(actions);
-        recipeDetails.appendChild(createTextElement("h2", recipe.name));
 
         const recipeTags = getRecipeTags(recipe);
-        const summaryBox = document.createElement("div");
-        summaryBox.className = "details-summary";
-        summaryBox.appendChild(createTextElement("p", `Ocena: ${formatRatingStars(recipe.rating)}`));
-        summaryBox.appendChild(
-            createTextElement(
-                "p",
-                `Glavne namirnice: ${recipe.mainIngredients?.length ? recipe.mainIngredients.join(", ") : "Nije navedeno"}`
-            )
-        );
-        summaryBox.appendChild(
-            createTextElement("p", `Oznake: ${recipeTags.length ? recipeTags.join(", ") : "Nema"}`)
-        );
-        recipeDetails.appendChild(summaryBox);
+
+        const headerBox = document.createElement("div");
+        headerBox.className = "details-header";
+        headerBox.appendChild(createTextElement("h2", recipe.name));
+
+        const statsRow = document.createElement("div");
+        statsRow.className = "details-stats";
+
+        const addStat = (value, label) => {
+            const stat = document.createElement("div");
+            stat.className = "detail-stat";
+            stat.appendChild(createTextElement("span", value, "detail-stat-value"));
+            stat.appendChild(createTextElement("span", label, "detail-stat-label"));
+            statsRow.appendChild(stat);
+        };
+
+        if (recipe.preparationTime) addStat(`${recipe.preparationTime} min`, "vreme pripreme");
+        if (recipe.servings) addStat(String(recipe.servings), "porcija");
+        addStat(recipe.rating != null ? `${recipe.rating}/10` : "–", "ocena");
+        headerBox.appendChild(statsRow);
 
         const meta = document.createElement("div");
-        meta.className = "details-meta";
+        meta.className = "details-tags";
         meta.appendChild(createTextElement("span", recipe.category || "Bez kategorije", "badge"));
-        if (recipe.rating != null) {
-            meta.appendChild(createTextElement("span", formatRatingStars(recipe.rating), "badge badge-rating"));
-        }
         recipeTags.forEach(tag => meta.appendChild(createTextElement("span", tag, "badge")));
-        recipeDetails.appendChild(meta);
+        headerBox.appendChild(meta);
 
-        recipeDetails.appendChild(createTextElement("p", `Broj porcija: ${recipe.servings || "Nije navedeno"}`));
-        recipeDetails.appendChild(
-            createTextElement(
-                "p",
-                `Vreme pripreme: ${recipe.preparationTime ? recipe.preparationTime + " minuta" : "Nije navedeno"}`
-            )
-        );
+        recipeDetails.appendChild(headerBox);
 
         const validPhotos = (recipe.photos || []).filter(p => mediaRef(p));
         if (validPhotos.length > 0) {
@@ -1274,6 +1530,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             ingredientsCol.appendChild(ul);
         } else {
             ingredientsCol.appendChild(createTextElement("p", "Sastojci nisu uneti."));
+        }
+
+        if (recipe.mainIngredients?.length) {
+            ingredientsCol.appendChild(
+                createTextElement("p", `Glavne namirnice: ${recipe.mainIngredients.join(", ")}`, "details-mains-note")
+            );
         }
 
         const mainCol = document.createElement("div");
@@ -1665,6 +1927,19 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderRecipes();
     });
 
+    function syncFavoriteFilterButton() {
+        if (!favoritesFilterButton) return;
+        favoritesFilterButton.classList.toggle("is-active", onlyFavorites);
+        favoritesFilterButton.setAttribute("aria-pressed", String(onlyFavorites));
+        favoritesFilterButton.textContent = onlyFavorites ? "★ Omiljeno" : "☆ Omiljeno";
+    }
+
+    favoritesFilterButton?.addEventListener("click", () => {
+        onlyFavorites = !onlyFavorites;
+        syncFavoriteFilterButton();
+        renderRecipes();
+    });
+
     searchInput?.addEventListener("input", event => {
         searchQuery = event.target.value;
         renderRecipes();
@@ -1819,6 +2094,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // ==========================================
 
     syncFavoriteToggleUI();
+    syncFavoriteFilterButton();
     renderRatingScale();
     await renderRecipes({ refreshDb: true });
     replaceHistory({ page: "home" });

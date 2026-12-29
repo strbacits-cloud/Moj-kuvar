@@ -4,13 +4,17 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Moj kuvar</title>
-    <link rel="stylesheet" href="css/style.css?v=13">
+    <link rel="stylesheet" href="css/style.css?v=14">
 </head>
 <body>
 
 <header>
-    <h1>🍲 Moj kuvar</h1>
-    <p>Moja lična zbirka recepata</p>
+    <div class="header-text">
+        <h1>🍲 Moj kuvar</h1>
+        <p>Moja lična zbirka recepata</p>
+    </div>
+    <button type="button" id="themeToggle" class="theme-toggle"
+            aria-label="Uključi tamnu temu" aria-pressed="false">🌙</button>
 </header>
 
 <main>
@@ -107,6 +111,9 @@
                 <div class="recipes-toolbar">
                     <input type="search" id="searchInput"
                            placeholder="Pretraži recepte po nazivu, opisu ili sastojcima...">
+
+                    <button type="button" id="toggleFavorites" class="fav-filter-btn"
+                            aria-pressed="false">☆ Omiljeno</button>
 
                     <select id="sortSelect" aria-label="Sortiraj recepte">
                         <option value="newest">Sortiraj: Najnovije</option>
@@ -294,8 +301,8 @@
     <p>Moj kuvar © 2026</p>
 </footer>
 
-<script src="js/db.js?v=13"></script>
-<script src="js/app.js?v=13"></script>
+<script src="js/db.js?v=14"></script>
+<script src="js/app.js?v=14"></script>
 
 </body>
 </html>
