@@ -416,6 +416,31 @@ function newZaciniId(prefix) {
     return `${prefix}${Date.now().toString(36)}${zaciniIdCounter.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 }
 
+function normalizeZaciniTextColor(value) {
+    return typeof value === "string" && /^#[0-9a-fA-F]{6}$/.test(value) ? value.toLowerCase() : "#ffffff";
+}
+
+function normalizeZaciniOverlay(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) return 45;
+    return Math.min(80, Math.max(0, Math.round(number)));
+}
+
+function normalizeZaciniTags(rawTags) {
+    if (!Array.isArray(rawTags)) return [];
+    const seen = new Set();
+    const tags = [];
+    rawTags.forEach(rawTag => {
+        const tag = String(rawTag || "").trim();
+        if (!tag) return;
+        const key = tag.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+        tags.push(tag);
+    });
+    return tags;
+}
+
 function normalizeZaciniNodes(rawNodes) {
     if (!Array.isArray(rawNodes)) return [];
 
@@ -430,6 +455,8 @@ function normalizeZaciniNodes(rawNodes) {
                     type: "group",
                     title: String(node.title || "Bez naziva"),
                     image: typeof node.image === "string" ? node.image : "",
+                    textColor: normalizeZaciniTextColor(node.textColor),
+                    overlay: normalizeZaciniOverlay(node.overlay),
                     children: normalizeZaciniNodes(node.children)
                 };
             }
@@ -446,14 +473,17 @@ function normalizeZaciniNodes(rawNodes) {
                 type: "item",
                 title: String(node.title || "Bez naziva"),
                 lines,
-                image: typeof node.image === "string" ? node.image : ""
+                image: typeof node.image === "string" ? node.image : "",
+                textColor: normalizeZaciniTextColor(node.textColor),
+                overlay: normalizeZaciniOverlay(node.overlay),
+                tags: normalizeZaciniTags(node.tags)
             };
         });
 }
 
 function normalizeZacini(raw) {
     if (!raw || typeof raw !== "object") return null;
-    return { nodes: normalizeZaciniNodes(raw.nodes) };
+    return { nodes: normalizeZaciniNodes(raw.nodes), tags: normalizeZaciniTags(raw.tags) };
 }
 
 function getZacini() {

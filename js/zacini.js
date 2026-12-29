@@ -35,6 +35,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     const nodeImageRemove = document.getElementById("nodeImageRemove");
     const nodeDeleteBtn = document.getElementById("nodeDeleteBtn");
     const nodeSaveBtn = document.getElementById("nodeSaveBtn");
+    const nodeImageLook = document.getElementById("nodeImageLook");
+    const nodeTextColorInput = document.getElementById("nodeTextColor");
+    const nodeOverlayInput = document.getElementById("nodeOverlay");
+    const nodeOverlayValue = document.getElementById("nodeOverlayValue");
+    const nodeTagsField = document.getElementById("nodeTagsField");
+    const nodeTagsList = document.getElementById("nodeTagsList");
+    const tagsBar = document.getElementById("zaciniTagsBar");
+    const tagsList = document.getElementById("zaciniTagsList");
+    const editTagsBtn = document.getElementById("editTagsBtn");
+    const tagsModal = document.getElementById("tagsModal");
+    const tagsModalList = document.getElementById("tagsModalList");
+    const tagsForm = document.getElementById("tagsForm");
+    const tagInput = document.getElementById("tagInput");
+    const layoutEl = document.querySelector(".zacini-layout");
 
     const guestMode = typeof isGuestMode === "function" && isGuestMode();
     if (guestMode) document.body.classList.add("guest-mode");
@@ -123,10 +137,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     // 4. STANJE
     // ==========================================
 
-    let tree = { nodes: [] };
+    let tree = { nodes: [], tags: [] };
     // Izabrana grupa ili unos (jedan čvor).
     let selectedNodeId = null;
     let searchQuery = "";
+    // Aktivna oznaka (filter); null znači da filter nije uključen.
+    let activeTag = null;
     // Koje su grupe otvorene u drvetu (prikazuju podgrupe i unose).
     const expandedGroups = new Set();
 
@@ -140,11 +156,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function makeGroup(title) {
-        return { id: makeId("g"), type: "group", title, image: "", children: [] };
+        return { id: makeId("g"), type: "group", title, image: "", textColor: "#ffffff", overlay: 45, children: [] };
     }
 
     function makeItem(title, lines = []) {
-        return { id: makeId("i"), type: "item", title, lines, image: "" };
+        return { id: makeId("i"), type: "item", title, lines, image: "", textColor: "#ffffff", overlay: 45, tags: [] };
+    }
+
+    // Spisak oznaka (kuhinja) za filter.
+    function tagsOfTree() {
+        return Array.isArray(tree.tags) ? tree.tags : [];
     }
 
     // Nađe čvor: { node, list, index, parent, path } (path = grupe iznad njega).
@@ -322,6 +343,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             searchQuery = "";
             searchInput.value = "";
         }
+        activeTag = null;
 
         // Na telefonu se drvo zatvara posle izbora.
         treePanel.classList.remove("is-open");
@@ -336,6 +358,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     // ==========================================
 
     function renderAll() {
+        renderTagsBar();
         renderTree();
         renderMain();
         summaryEl.textContent = plural(countItemsDeep(tree.nodes), "unos", "unosa");
@@ -373,6 +396,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
+        if (activeTag) {
+            renderTagResults();
+            return;
+        }
+
         const found = selectedNodeId ? locateNode(selectedNodeId) : null;
 
         if (!found) {
@@ -392,6 +420,22 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    // Boja teksta i prekrivka preko pozadinske slike.
+    // Prekrivka je tamna kad je tekst svetao, a svetla kad je tekst tamniji.
+    function applyImageLook(element, node) {
+        const color = /^#[0-9a-fA-F]{6}$/.test(node.textColor || "") ? node.textColor : "#ffffff";
+        const overlayNumber = Number(node.overlay);
+        const overlay = Number.isFinite(overlayNumber) ? Math.min(80, Math.max(0, overlayNumber)) : 45;
+        const hex = color.slice(1);
+        const r = parseInt(hex.slice(0, 2), 16);
+        const g = parseInt(hex.slice(2, 4), 16);
+        const b = parseInt(hex.slice(4, 6), 16);
+        const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        element.style.setProperty("--zc-text-color", color);
+        element.style.setProperty("--zc-overlay-color", luminance > 0.55 ? "0, 0, 0" : "255, 255, 255");
+        element.style.setProperty("--zc-overlay", String(overlay / 100));
+    }
+
     // Pozadinska slika (grupe ili kartice). Prazan alt jer je ukras.
     function makeBgImage(url) {
         const bg = document.createElement("img");
@@ -408,7 +452,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         // Cela grupa je jedna ploča; slika grupe je pozadina ploče.
         const panel = el("div", "zc-panel" + (group.image ? " zc-panel-image" : ""));
-        if (group.image) panel.appendChild(makeBgImage(group.image));
+        if (group.image) {
+            panel.appendChild(makeBgImage(group.image));
+            applyImageLook(panel, group);
+        }
 
         const body = el("div", "zc-panel-body");
 
@@ -448,7 +495,10 @@ document.addEventListener("DOMContentLoaded", async () => {
         const item = found.node;
 
         const card = el("article", "zc-card zc-card-single" + (item.image ? " zc-card-image" : ""));
-        if (item.image) card.appendChild(makeBgImage(item.image));
+        if (item.image) {
+            card.appendChild(makeBgImage(item.image));
+            applyImageLook(card, item);
+        }
 
         const body = el("div", "zc-card-body");
 
@@ -552,6 +602,146 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
 
+    // Oznake (kuhinje): filter iznad drveta.
+    function renderTagsBar() {
+        const tags = tagsOfTree();
+        tagsList.innerHTML = "";
+
+        if (!tags.length && guestMode) {
+            tagsBar.hidden = true;
+        } else {
+            tagsBar.hidden = false;
+        }
+
+        tags.forEach(tag => {
+            const chip = el("button", "zc-tag-chip" + (activeTag === tag ? " is-active" : ""), tag);
+            chip.type = "button";
+            chip.setAttribute("aria-pressed", String(activeTag === tag));
+            chip.addEventListener("click", () => {
+                activeTag = activeTag === tag ? null : tag;
+                if (searchQuery) {
+                    searchQuery = "";
+                    searchInput.value = "";
+                }
+                treePanel.classList.remove("is-open");
+                openTreeBtn.setAttribute("aria-expanded", "false");
+                renderAll();
+            });
+            tagsList.appendChild(chip);
+        });
+
+        if (!tags.length) {
+            tagsList.appendChild(el("span", "zc-tags-empty", "Još nema oznaka."));
+        }
+
+        const filtering = !!activeTag;
+        layoutEl.classList.toggle("is-tag-filter", filtering);
+        openTreeBtn.hidden = filtering;
+    }
+
+    // Rezultati filtera: svi začini sa izabranom oznakom, iz svih grupa.
+    function renderTagResults() {
+        const tag = activeTag;
+        const matches = flattenTree().filter(({ node }) =>
+            node.type === "item" && Array.isArray(node.tags) && node.tags.includes(tag));
+
+        const head = el("div", "zc-head");
+        const headText = el("div");
+        headText.appendChild(el("h2", "zc-title", `Oznaka: ${tag}`));
+        headText.appendChild(el("p", "zc-sub", `Nađeno: ${plural(matches.length, "stavka", "stavki")}`));
+        head.appendChild(headText);
+
+        const actions = el("div", "zc-actions");
+        actions.appendChild(makeButton("✕ Prikaži sve grupe", "Isključi filter oznake", "zc-btn", () => {
+            activeTag = null;
+            renderAll();
+        }));
+        head.appendChild(actions);
+        mainEl.appendChild(head);
+
+        if (!matches.length) {
+            mainEl.appendChild(el("p", "zc-empty", "Nema začina sa ovom oznakom. Otvori začin i štikliraj oznaku."));
+            return;
+        }
+
+        const grid = el("div", "zc-grid");
+        matches.forEach(({ node, trail }) => {
+            const card = el("article", "zc-card zc-result-item");
+            card.appendChild(el("p", "zc-path", ["Začini", ...trail.map(group => group.title)].join(" › ")));
+            card.appendChild(el("h3", null, node.title));
+            if (node.lines.length) {
+                const list = el("ul", "zc-lines");
+                node.lines.forEach(line => list.appendChild(el("li", null, line)));
+                card.appendChild(list);
+            }
+            card.addEventListener("click", () => selectNode(node.id));
+            grid.appendChild(card);
+        });
+        mainEl.appendChild(grid);
+    }
+
+    // Modal za uređivanje spiska oznaka (samo vlasnik).
+    function renderTagsModal() {
+        const tags = tagsOfTree();
+        tagsModalList.innerHTML = "";
+
+        if (!tags.length) {
+            tagsModalList.appendChild(el("li", "zm-tag-empty", "Još nema oznaka."));
+            return;
+        }
+
+        tags.forEach(tag => {
+            const li = document.createElement("li");
+            li.appendChild(el("span", null, tag));
+            li.appendChild(makeButton("Obriši", `Obriši oznaku ${tag}`, "zc-btn zc-btn-danger", async () => {
+                const ok = await showConfirm(`Obrisati oznaku „${tag}"? Skinuti će se i sa svih začina.`, "Obriši oznaku");
+                if (ok) removeTag(tag);
+            }));
+            tagsModalList.appendChild(li);
+        });
+    }
+
+    function openTagsModal() {
+        renderTagsModal();
+        tagsModal.hidden = false;
+        document.body.style.overflow = "hidden";
+        tagInput.focus();
+    }
+
+    function closeTagsModal() {
+        tagsModal.hidden = true;
+        document.body.style.overflow = "";
+    }
+
+    async function removeTag(tag) {
+        tree.tags = tagsOfTree().filter(existing => existing !== tag);
+        flattenTree().forEach(({ node }) => {
+            if (node.type === "item" && Array.isArray(node.tags)) {
+                node.tags = node.tags.filter(existing => existing !== tag);
+            }
+        });
+        if (activeTag === tag) activeTag = null;
+        renderTagsModal();
+        renderAll();
+        await persistTree();
+    }
+
+    tagsForm.addEventListener("submit", async event => {
+        event.preventDefault();
+        const tag = tagInput.value.trim();
+        if (!tag) return;
+        if (tagsOfTree().some(existing => existing.toLowerCase() === tag.toLowerCase())) {
+            showToast("Oznaka već postoji.", "error");
+            return;
+        }
+        tree.tags = [...tagsOfTree(), tag];
+        tagInput.value = "";
+        renderTagsModal();
+        renderAll();
+        await persistTree();
+        tagInput.focus();
+    });
+
     // ==========================================
     // 9. BRISANJE (samo vlasnik, iz modala)
     // ==========================================
@@ -607,6 +797,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     function renderImagePreview() {
         const image = modalState?.image || "";
+        if (nodeImageLook) nodeImageLook.hidden = !image;
         if (image) {
             nodeImagePreview.hidden = false;
             nodeImageEmpty.hidden = true;
@@ -622,8 +813,44 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    // Polja za boju teksta i prekrivku.
+    function fillLookInputs() {
+        const color = modalState?.textColor || "#ffffff";
+        const overlayNumber = Number(modalState?.overlay);
+        const overlay = Number.isFinite(overlayNumber) ? overlayNumber : 45;
+        nodeTextColorInput.value = color;
+        nodeOverlayInput.value = String(overlay);
+        nodeOverlayValue.textContent = `${overlay}%`;
+    }
+
+    // Štikliranje oznaka (kuhinja) u modalu začina.
+    function renderItemTagBoxes() {
+        const tags = tagsOfTree();
+        nodeTagsList.innerHTML = "";
+        nodeTagsField.hidden = tags.length === 0;
+        tags.forEach(tag => {
+            const label = document.createElement("label");
+            const box = document.createElement("input");
+            box.type = "checkbox";
+            box.value = tag;
+            box.checked = modalState.tags.includes(tag);
+            label.appendChild(box);
+            label.appendChild(document.createTextNode(tag));
+            nodeTagsList.appendChild(label);
+        });
+    }
+
     function openGroupModal({ mode, group = null, parent = null }) {
-        modalState = { type: "group", mode, group, parent, image: group?.image || "", pendingUploads: [] };
+        modalState = {
+            type: "group",
+            mode,
+            group,
+            parent,
+            image: group?.image || "",
+            textColor: group?.textColor || "#ffffff",
+            overlay: Number.isFinite(Number(group?.overlay)) ? Number(group.overlay) : 45,
+            pendingUploads: []
+        };
 
         if (mode === "create") {
             nodeModalTitle.textContent = parent ? "Nova podgrupa" : "Nova grana";
@@ -639,6 +866,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (nodeImageLabel) nodeImageLabel.textContent = "Slika grupe";
         nodeImageField.hidden = mode !== "edit";
         nodeImageInput.value = "";
+        fillLookInputs();
+        nodeTagsField.hidden = true;
+        nodeTagsList.innerHTML = "";
         renderImagePreview();
         nodeDeleteBtn.hidden = mode !== "edit";
         nodeDeleteBtn.textContent = "Obriši grupu";
@@ -650,7 +880,16 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function openItemModal({ mode, item = null, groupId = null }) {
-        modalState = { type: "item", mode, item, image: item?.image || "", pendingUploads: [] };
+        modalState = {
+            type: "item",
+            mode,
+            item,
+            image: item?.image || "",
+            textColor: item?.textColor || "#ffffff",
+            overlay: Number.isFinite(Number(item?.overlay)) ? Number(item.overlay) : 45,
+            tags: Array.isArray(item?.tags) ? [...item.tags] : [],
+            pendingUploads: []
+        };
 
         nodeModalTitle.textContent = mode === "create" ? "Novi unos" : "Izmeni unos";
         nodeSaveBtn.textContent = mode === "create" ? "Dodaj" : "Sačuvaj";
@@ -677,6 +916,8 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (nodeImageLabel) nodeImageLabel.textContent = "Slika kartice (pozadina)";
         nodeImageField.hidden = false;
         nodeImageInput.value = "";
+        fillLookInputs();
+        renderItemTagBoxes();
         renderImagePreview();
         nodeDeleteBtn.hidden = mode !== "edit";
         nodeDeleteBtn.textContent = "Obriši unos";
@@ -710,7 +951,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     document.addEventListener("keydown", event => {
-        if (event.key === "Escape" && !nodeModal.hidden) closeNodeModal();
+        if (event.key !== "Escape") return;
+        if (!tagsModal.hidden) {
+            closeTagsModal();
+            return;
+        }
+        if (!nodeModal.hidden) closeNodeModal();
     });
 
     nodeImageInput.addEventListener("change", async () => {
@@ -744,6 +990,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderImagePreview();
     });
 
+    nodeTextColorInput.addEventListener("input", () => {
+        if (!modalState) return;
+        modalState.textColor = nodeTextColorInput.value;
+    });
+
+    nodeOverlayInput.addEventListener("input", () => {
+        if (!modalState) return;
+        modalState.overlay = Number(nodeOverlayInput.value);
+        nodeOverlayValue.textContent = `${modalState.overlay}%`;
+    });
+
+    nodeTagsList.addEventListener("change", () => {
+        if (!modalState) return;
+        modalState.tags = Array.from(nodeTagsList.querySelectorAll('input[type="checkbox"]:checked'))
+            .map(box => box.value);
+    });
+
     nodeDeleteBtn.addEventListener("click", async () => {
         if (!modalState || modalState.mode !== "edit") return;
         if (modalState.type === "group" && modalState.group) {
@@ -769,7 +1032,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         if (modalState.type === "group") {
-            const { mode, group, parent, image } = modalState;
+            const { mode, group, parent, image, textColor, overlay } = modalState;
 
             if (mode === "create") {
                 const newGroup = makeGroup(title);
@@ -784,6 +1047,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             } else if (group) {
                 group.title = title;
                 group.image = image || "";
+                group.textColor = textColor;
+                group.overlay = overlay;
                 selectedNodeId = group.id;
             }
 
@@ -795,7 +1060,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         // Unos
-        const { mode, item, image } = modalState;
+        const { mode, item, image, textColor, overlay, tags } = modalState;
         const targetGroupId = nodeGroupSelect.value;
         const targetGroup = locateNode(targetGroupId)?.node || null;
 
@@ -811,9 +1076,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         let selectedId = null;
 
+        const keptTags = tags.filter(tag => tagsOfTree().includes(tag));
+
         if (mode === "create") {
             const newItem = makeItem(title, lines);
             newItem.image = image || "";
+            newItem.textColor = textColor;
+            newItem.overlay = overlay;
+            newItem.tags = keptTags;
             targetGroup.children.push(newItem);
             selectedId = newItem.id;
         } else if (item) {
@@ -821,6 +1091,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             item.title = title;
             item.lines = lines;
             item.image = image || "";
+            item.textColor = textColor;
+            item.overlay = overlay;
+            item.tags = keptTags;
 
             // Premeštanje u drugu grupu (ako je grupa promenjena).
             if (found && found.parent && found.parent.id !== targetGroup.id) {
@@ -851,6 +1124,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     searchInput.addEventListener("input", () => {
         searchQuery = searchInput.value;
+        activeTag = null;
         renderAll();
     });
 
@@ -861,6 +1135,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     openTreeBtn.addEventListener("click", () => {
         const isOpen = treePanel.classList.toggle("is-open");
         openTreeBtn.setAttribute("aria-expanded", String(isOpen));
+    });
+
+    editTagsBtn?.addEventListener("click", openTagsModal);
+    tagsModal.querySelectorAll("[data-close-tags]").forEach(btn => {
+        btn.addEventListener("click", closeTagsModal);
     });
 
 
@@ -881,6 +1160,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     if (saved) {
         tree = saved;
+        if (!Array.isArray(tree.tags)) tree.tags = [];
     } else {
         // Prvi put: početni sadržaj iz data/zacini.json.
         try {
