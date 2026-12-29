@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Moj kuvar</title>
-    <link rel="stylesheet" href="css/style.css?v=12">
+    <link rel="stylesheet" href="css/style.css?v=13">
 </head>
 <body>
 
@@ -23,10 +23,18 @@
             <span id="recipeCountSummary" class="recipe-count-summary">0 recepata</span>
         </section>
 
+        <button type="button" id="openFilters" class="mobile-filter-btn"
+                aria-controls="filterPanel" aria-expanded="false">
+            Filteri
+        </button>
+        <div id="filterBackdrop" class="filter-backdrop" hidden></div>
+
         <div class="catalog-layout">
-            <aside class="categories" aria-label="Filteri recepata">
+            <aside class="categories" id="filterPanel" aria-label="Filteri recepata">
                 <div class="categories-header">
                     <h2>Filteri</h2>
+                    <button type="button" id="closeFilters" class="filter-close-btn"
+                            aria-label="Zatvori filtere">✕ Zatvori</button>
                     <div class="filter-header-actions">
                         <button type="button" id="exportBackup" class="link-button">
                             Izvezi
@@ -286,8 +294,8 @@
     <p>Moj kuvar © 2026</p>
 </footer>
 
-<script src="js/db.js?v=12"></script>
-<script src="js/app.js?v=12"></script>
+<script src="js/db.js?v=13"></script>
+<script src="js/app.js?v=13"></script>
 
 </body>
 </html>

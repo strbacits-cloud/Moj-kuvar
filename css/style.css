@@ -1369,3 +1369,201 @@ body.guest-mode #importBackup,
 body.guest-mode .edit-meta-btn {
     display: none;
 }
+
+
+/* ========================================
+   DIZAJN „KUHINJSKA KNJIGA" (v13)
+   Čitljiviji izgled, bolji prikaz na telefonu.
+======================================== */
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    color: #2f332c;
+    -webkit-text-size-adjust: 100%;
+}
+
+header h1,
+.recipes-header h2,
+.editor-header h2,
+#recipeDetails h2,
+#recipeDetails h3,
+.meta-modal-top h3,
+.recipe-card h3 {
+    font-family: Georgia, "Times New Roman", Times, serif;
+    letter-spacing: -0.01em;
+}
+
+header h1 {
+    font-size: 28px;
+}
+
+.recipe-card-image {
+    height: 150px;
+    background: #eef2ea;
+}
+
+/* Dugme i pozadina za mobilni panel sa filterima */
+.mobile-filter-btn {
+    display: none;
+}
+
+.filter-close-btn {
+    display: none;
+}
+
+.filter-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    z-index: 1140;
+}
+
+
+/* --- Tableti i telefoni --- */
+
+@media (max-width: 820px) {
+    .mobile-filter-btn {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        width: 100%;
+        margin: 0 0 14px;
+        padding: 12px 18px;
+        font-size: 15px;
+        font-weight: bold;
+        border-radius: 10px;
+    }
+
+    .categories {
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(340px, 88vw);
+        margin: 0;
+        padding: 16px 16px 40px;
+        border-radius: 0 14px 14px 0;
+        overflow-y: auto;
+        z-index: 1150;
+        transform: translateX(-102%);
+        transition: transform 0.22s ease;
+        box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
+    }
+
+    body.filters-open .categories {
+        transform: translateX(0);
+    }
+
+    body.filters-open {
+        overflow: hidden;
+    }
+
+    .filter-close-btn {
+        display: inline-flex;
+        align-items: center;
+        margin: 0;
+        padding: 6px 12px;
+        background: #eef2ea;
+        color: #3f5639;
+        border-radius: 8px;
+        font-size: 14px;
+    }
+
+    .recipes-toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: white;
+        padding: 10px 0;
+        margin-bottom: 14px;
+        box-shadow: 0 8px 14px -12px rgba(0, 0, 0, 0.45);
+    }
+}
+
+
+/* --- Telefoni --- */
+
+@media (max-width: 600px) {
+    header {
+        padding: 16px;
+    }
+
+    header h1 {
+        font-size: 21px;
+    }
+
+    header p {
+        font-size: 12px;
+    }
+
+    main {
+        padding: 0 12px;
+        margin: 14px auto;
+    }
+
+    .welcome {
+        padding: 12px 14px;
+    }
+
+    .recipe-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+
+    .recipe-card {
+        padding: 10px;
+        gap: 4px;
+        border-radius: 10px;
+    }
+
+    .recipe-card-image {
+        height: 108px;
+        border-radius: 8px;
+    }
+
+    .recipe-card h3 {
+        font-size: 14.5px;
+    }
+
+    .recipe-card p {
+        font-size: 12px;
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+    }
+
+    .badge {
+        font-size: 10.5px;
+        padding: 2px 6px;
+    }
+
+    .recipes-header h2 {
+        font-size: 20px;
+    }
+}
+
+
+/* --- Veći ciljevi za prst --- */
+
+@media (pointer: coarse) {
+    .toolbar-add-btn,
+    .mobile-filter-btn,
+    .drive-gate-button,
+    .form-actions button,
+    .details-actions button,
+    .confirm-actions button {
+        min-height: 44px;
+    }
+
+    .category-option {
+        padding: 9px 8px;
+    }
+
+    .link-button,
+    .edit-meta-btn,
+    .collapse-group-btn {
+        padding: 8px 8px;
+    }
+}

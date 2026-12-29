@@ -35,6 +35,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const ingredientFiltersContainer = document.getElementById("ingredientFilters");
     const clearFiltersButton = document.getElementById("clearFilters");
 
+    // Mobilni panel sa filterima
+    const openFiltersButton = document.getElementById("openFilters");
+    const closeFiltersButton = document.getElementById("closeFilters");
+    const filterBackdrop = document.getElementById("filterBackdrop");
+    const filterPanel = document.getElementById("filterPanel");
+
     const exportBackupButton = document.getElementById("exportBackup");
     const importBackupButton = document.getElementById("importBackup");
     const importBackupFileInput = document.getElementById("importBackupFile");
@@ -1631,6 +1637,20 @@ document.addEventListener("DOMContentLoaded", async () => {
     // ==========================================
     // 13. FILTERI, SORTIRANJE I PRETRAGA
     // ==========================================
+
+    const setFiltersOpen = (open) => {
+        if (!filterPanel) return;
+        document.body.classList.toggle("filters-open", open);
+        if (filterBackdrop) filterBackdrop.hidden = !open;
+        openFiltersButton?.setAttribute("aria-expanded", open ? "true" : "false");
+    };
+
+    openFiltersButton?.addEventListener("click", () => setFiltersOpen(true));
+    closeFiltersButton?.addEventListener("click", () => setFiltersOpen(false));
+    filterBackdrop?.addEventListener("click", () => setFiltersOpen(false));
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") setFiltersOpen(false);
+    });
 
     clearFiltersButton?.addEventListener("click", () => {
         selectedCategories.clear();
