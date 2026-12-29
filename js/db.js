@@ -827,6 +827,16 @@ function thumbnailUrlOf(reference) {
     return link.replace(/=s\d+(-c)?$/, "=s480").replace(/=w\d+-h\d+$/, "=w480");
 }
 
+// Za veliki prikaz: odmah se vidi mala sličica, a cela slika dolazi posle.
+function setProgressiveImageSrc(element, reference) {
+    if (!reference) return;
+
+    const small = thumbnailUrlOf(reference);
+    if (small) element.src = small;
+
+    setMediaSrc(element, reference);
+}
+
 // Za kartice: prvo mala sličica, tek ako je nema ide cela slika sa Drive-a.
 function setCardImageSrc(element, reference) {
     if (!reference) return;

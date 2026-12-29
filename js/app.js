@@ -618,7 +618,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function renderGalleryModal() {
         if (!galleryPhotos.length) return;
         const current = galleryPhotos[galleryIndex];
-        setMediaSrc(galleryModalImage, current.url);
+        setProgressiveImageSrc(galleryModalImage, current.url);
         galleryModalImage.alt = current.alt;
         galleryCounter.textContent = `${galleryIndex + 1} / ${galleryPhotos.length}`;
 
@@ -1515,7 +1515,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const startIdx = Math.max(0, validPhotos.indexOf(mainPhoto));
 
             const image = document.createElement("img");
-            setMediaSrc(image, mainUrl);
+            setProgressiveImageSrc(image, mainUrl);
             image.alt = recipe.name || "Fotografija recepta";
             image.className = "recipe-detail-main-image";
             image.addEventListener("click", () => openGalleryModal(galleryItems, startIdx));
