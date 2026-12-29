@@ -37,6 +37,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const nodeSaveBtn = document.getElementById("nodeSaveBtn");
     const nodeImageLook = document.getElementById("nodeImageLook");
     const nodeTextColorInput = document.getElementById("nodeTextColor");
+    const nodeColorSwatches = document.getElementById("nodeColorSwatches");
+    const nodeColorCustomBtn = document.getElementById("nodeColorCustomBtn");
     const nodeOverlayInput = document.getElementById("nodeOverlay");
     const nodeOverlayValue = document.getElementById("nodeOverlayValue");
     const nodeTagsField = document.getElementById("nodeTagsField");
@@ -821,6 +823,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         nodeTextColorInput.value = color;
         nodeOverlayInput.value = String(overlay);
         nodeOverlayValue.textContent = `${overlay}%`;
+        if (nodeColorSwatches) {
+            nodeColorSwatches.querySelectorAll(".zm-swatch").forEach(btn => {
+                btn.classList.toggle("is-active", btn.dataset.color.toLowerCase() === color.toLowerCase());
+            });
+        }
     }
 
     // Štikliranje oznaka (kuhinja) u modalu začina.
@@ -993,7 +1000,31 @@ document.addEventListener("DOMContentLoaded", async () => {
     nodeTextColorInput.addEventListener("input", () => {
         if (!modalState) return;
         modalState.textColor = nodeTextColorInput.value;
+        if (nodeColorSwatches) {
+            nodeColorSwatches.querySelectorAll(".zm-swatch").forEach(btn => {
+                btn.classList.toggle("is-active", btn.dataset.color.toLowerCase() === modalState.textColor.toLowerCase());
+            });
+        }
     });
+
+    if (nodeColorSwatches) {
+        nodeColorSwatches.addEventListener("click", event => {
+            const swatch = event.target.closest(".zm-swatch");
+            if (!swatch || !modalState) return;
+            modalState.textColor = swatch.dataset.color;
+            nodeTextColorInput.value = swatch.dataset.color;
+            nodeColorSwatches.querySelectorAll(".zm-swatch").forEach(btn => {
+                btn.classList.toggle("is-active", btn === swatch);
+            });
+        });
+    }
+
+    if (nodeColorCustomBtn) {
+        nodeColorCustomBtn.addEventListener("click", () => {
+            if (typeof nodeTextColorInput.showPicker === "function") nodeTextColorInput.showPicker();
+            else nodeTextColorInput.click();
+        });
+    }
 
     nodeOverlayInput.addEventListener("input", () => {
         if (!modalState) return;

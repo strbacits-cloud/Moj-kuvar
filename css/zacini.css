@@ -963,14 +963,36 @@ html.dark .zc-panel-image .zc-sub {
     flex-wrap: wrap;
 }
 
-.zm-look input[type="color"] {
-    width: 54px;
-    height: 38px;
-    padding: 2px;
-    border: 1px solid #d9d4c7;
-    border-radius: 8px;
-    background: #fff;
+.zm-look-label {
+    font-size: 0.92rem;
+    font-weight: 600;
+    margin: 0;
+}
+
+.zm-swatches {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.zm-swatch {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 2px solid #d9d4c7;
+    border-radius: 50%;
     cursor: pointer;
+}
+
+.zm-swatch.is-active {
+    border-color: #2e7d32;
+    box-shadow: 0 0 0 2px #fff, 0 0 0 4px #2e7d32;
+}
+
+.zm-spectrum-btn {
+    padding: 6px 12px;
+    font-size: 0.88rem;
 }
 
 .zm-look .zm-help {
@@ -1094,9 +1116,13 @@ html.dark .zm-tag-list li {
     border-color: #333b2c;
 }
 
-html.dark .zm-look input[type="color"] {
-    background: #2c3626;
-    border-color: #3d4a35;
+html.dark .zm-swatch {
+    border-color: #4a5840;
+}
+
+html.dark .zm-swatch.is-active {
+    border-color: #9ccc65;
+    box-shadow: 0 0 0 2px #232b1e, 0 0 0 4px #9ccc65;
 }
 
 html.dark .zm-tag-list .zm-tag-empty {
