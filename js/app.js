@@ -221,25 +221,41 @@ document.addEventListener("DOMContentLoaded", async () => {
         ]
     };
 
-    function loadMeta() {
+    function normalizeMeta(parsed) {
+        if (!parsed || typeof parsed !== "object") return structuredClone(DEFAULT_META);
+        return {
+            tags: Array.isArray(parsed.tags) ? parsed.tags : [...DEFAULT_META.tags],
+            categories: Array.isArray(parsed.categories) ? parsed.categories : [...DEFAULT_META.categories],
+            ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [...DEFAULT_META.ingredients]
+        };
+    }
+
+    function readMetaFromBrowser() {
         try {
             const raw = localStorage.getItem(META_STORAGE_KEY);
-            if (!raw) return structuredClone(DEFAULT_META);
-            const parsed = JSON.parse(raw);
-            return {
-                tags: Array.isArray(parsed.tags) ? parsed.tags : [...DEFAULT_META.tags],
-                categories: Array.isArray(parsed.categories) ? parsed.categories : [...DEFAULT_META.categories],
-                ingredients: Array.isArray(parsed.ingredients) ? parsed.ingredients : [...DEFAULT_META.ingredients]
-            };
+            if (!raw) return null;
+            return normalizeMeta(JSON.parse(raw));
         } catch {
-            return structuredClone(DEFAULT_META);
+            return null;
         }
     }
 
-    let metaState = loadMeta();
+    let metaState = readMetaFromBrowser() || structuredClone(DEFAULT_META);
+
+    function storeMetaInBrowser() {
+        localStorage.setItem(META_STORAGE_KEY, JSON.stringify(metaState));
+    }
 
     function saveMeta() {
-        localStorage.setItem(META_STORAGE_KEY, JSON.stringify(metaState));
+        storeMetaInBrowser();
+
+        // Iste oznake, kategorije i namirnice idu i na Drive, da ih vidi i gost.
+        if (!guestMode) {
+            saveMetaToStore(metaState).catch(error => {
+                console.error("Oznake nisu sačuvane na Drive-u:", error);
+                showToast("Oznake nisu sačuvane na Drive-u. Osveži stranu (Ctrl + F5).", "error");
+            });
+        }
     }
 
     // ==========================================
@@ -954,6 +970,18 @@ document.addEventListener("DOMContentLoaded", async () => {
         await waitForGoogleSignIn();
         await openDatabase();
         console.log("MojKuvarDB: Podaci su učitani sa Google Drive-a.");
+
+        // Oznake, kategorije i namirnice uzimamo iz kuvar.json, da gost vidi isto što i vlasnik.
+        const sharedMeta = getStoreMeta();
+        if (sharedMeta) {
+            metaState = normalizeMeta(sharedMeta);
+            storeMetaInBrowser();
+        } else if (!guestMode) {
+            // Prvi put: stavke koje su već u pregledaču šalju se na Drive.
+            saveMetaToStore(metaState).catch(error => {
+                console.error("Oznake nisu poslate na Drive:", error);
+            });
+        }
 
         // Jedan spisak fajlova služi za male sličice na karticama
         // i za proveru medija ispod, pa se ne traži dvaput.

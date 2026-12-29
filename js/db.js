@@ -378,6 +378,29 @@ async function getRecipe(id) {
     return store.recipes.find(recipe => Number(recipe.id) === Number(id)) || null;
 }
 
+// Oznake, kategorije i namirnice stoje u istom kuvar.json, da ih vide svi.
+function getStoreMeta() {
+    return store.meta && typeof store.meta === "object" ? store.meta : null;
+}
+
+let metaSaveQueue = Promise.resolve();
+
+// Čuvanja idu jedno za drugim, da se ne sudare sa čuvanjem recepta.
+function saveMetaToStore(meta) {
+    if (GUEST_MODE) {
+        return Promise.reject(new Error("Ovaj link je samo za gledanje."));
+    }
+
+    store.meta = {
+        tags: Array.isArray(meta?.tags) ? [...meta.tags] : [],
+        categories: Array.isArray(meta?.categories) ? [...meta.categories] : [],
+        ingredients: Array.isArray(meta?.ingredients) ? [...meta.ingredients] : []
+    };
+
+    metaSaveQueue = metaSaveQueue.catch(() => {}).then(() => persistStore());
+    return metaSaveQueue;
+}
+
 // Izmena postojećeg recepta
 async function updateRecipe(recipe) {
     const index = store.recipes.findIndex(item => Number(item.id) === Number(recipe.id));
