@@ -28,6 +28,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const nodeGroupField = document.getElementById("nodeGroupField");
     const nodeGroupSelect = document.getElementById("nodeGroupSelect");
     const nodeImageField = document.getElementById("nodeImageField");
+    const nodeImageLabel = nodeModal.querySelector('label[for="nodeImageInput"]');
     const nodeImagePreview = document.getElementById("nodeImagePreview");
     const nodeImageEmpty = document.getElementById("nodeImageEmpty");
     const nodeImageInput = document.getElementById("nodeImageInput");
@@ -143,7 +144,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function makeItem(title, lines = []) {
-        return { id: makeId("i"), type: "item", title, lines };
+        return { id: makeId("i"), type: "item", title, lines, image: "" };
     }
 
     // Nađe čvor: { node, list, index, parent, path } (path = grupe iznad njega).
@@ -391,8 +392,25 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     }
 
+    // Pozadinska slika (grupe ili kartice). Prazan alt jer je ukras.
+    function makeBgImage(url) {
+        const bg = document.createElement("img");
+        bg.className = "zc-bg-img";
+        bg.alt = "";
+        bg.setAttribute("aria-hidden", "true");
+        if (typeof setProgressiveImageSrc === "function") setProgressiveImageSrc(bg, url);
+        else bg.src = url;
+        return bg;
+    }
+
     function renderGroupPage(found) {
         const group = found.node;
+
+        // Cela grupa je jedna ploča; slika grupe je pozadina ploče.
+        const panel = el("div", "zc-panel" + (group.image ? " zc-panel-image" : ""));
+        if (group.image) panel.appendChild(makeBgImage(group.image));
+
+        const body = el("div", "zc-panel-body");
 
         const head = el("div", "zc-head");
         const headText = el("div");
@@ -421,51 +439,18 @@ document.addEventListener("DOMContentLoaded", async () => {
             head.appendChild(actions);
         }
 
-        mainEl.appendChild(head);
-
-        // Slika grupe (ili mesto za nju).
-        if (group.image) {
-            const figure = el("figure", "zc-group-figure");
-            const image = document.createElement("img");
-            image.className = "zc-group-image";
-            image.alt = group.title;
-            if (typeof setProgressiveImageSrc === "function") setProgressiveImageSrc(image, group.image);
-            else image.src = group.image;
-            figure.appendChild(image);
-            mainEl.appendChild(figure);
-        } else {
-            const box = el("div", "zc-group-image-empty");
-            box.appendChild(el("strong", null, "Nema slike."));
-            box.appendChild(document.createTextNode(
-                guestMode ? "Ova grupa još nema sliku." : "Dodaj sliku kroz „✎ Izmeni“ iznad."
-            ));
-            mainEl.appendChild(box);
-        }
-
-        // Brzi linkovi na sadržaj grupe (isti posao kao klik u drvetu).
-        if (group.children.length) {
-            const linksBox = el("div", "zc-group-links");
-            group.children.forEach(child => {
-                const btn = el("button", "zc-group-link");
-                btn.type = "button";
-                if (child.type === "group") {
-                    btn.appendChild(el("span", "zc-group-arrow", "▸"));
-                    btn.appendChild(el("span", "zc-group-link-title", child.title));
-                    btn.appendChild(el("span", "zc-group-link-meta", plural(countItemsDeep(child.children), "unos", "unosa")));
-                } else {
-                    btn.appendChild(el("span", "zc-group-link-title", child.title));
-                }
-                btn.addEventListener("click", () => selectNode(child.id));
-                linksBox.appendChild(btn);
-            });
-            mainEl.appendChild(linksBox);
-        }
+        body.appendChild(head);
+        panel.appendChild(body);
+        mainEl.appendChild(panel);
     }
 
     function renderItemPage(found) {
         const item = found.node;
 
-        const card = el("article", "zc-card zc-card-single");
+        const card = el("article", "zc-card zc-card-single" + (item.image ? " zc-card-image" : ""));
+        if (item.image) card.appendChild(makeBgImage(item.image));
+
+        const body = el("div", "zc-card-body");
 
         const head = el("div", "zc-card-head");
         head.appendChild(el("h3", null, item.title));
@@ -478,16 +463,17 @@ document.addEventListener("DOMContentLoaded", async () => {
             head.appendChild(tools);
         }
 
-        card.appendChild(head);
+        body.appendChild(head);
 
         if (item.lines.length) {
             const list = el("ul", "zc-lines");
             item.lines.forEach(line => list.appendChild(el("li", null, line)));
-            card.appendChild(list);
+            body.appendChild(list);
         } else {
-            card.appendChild(el("p", "zc-card-empty", "Nema opisa."));
+            body.appendChild(el("p", "zc-card-empty", "Nema opisa."));
         }
 
+        card.appendChild(body);
         mainEl.appendChild(card);
     }
 
@@ -650,6 +636,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         nodeTitleInput.value = group?.title || "";
         nodeLinesField.hidden = true;
         nodeGroupField.hidden = true;
+        if (nodeImageLabel) nodeImageLabel.textContent = "Slika grupe";
         nodeImageField.hidden = mode !== "edit";
         nodeImageInput.value = "";
         renderImagePreview();
@@ -663,7 +650,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function openItemModal({ mode, item = null, groupId = null }) {
-        modalState = { type: "item", mode, item };
+        modalState = { type: "item", mode, item, image: item?.image || "" };
 
         nodeModalTitle.textContent = mode === "create" ? "Novi unos" : "Izmeni unos";
         nodeSaveBtn.textContent = mode === "create" ? "Dodaj" : "Sačuvaj";
@@ -687,7 +674,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         nodeLinesField.hidden = false;
         nodeGroupField.hidden = groups.length === 0;
-        nodeImageField.hidden = true;
+        if (nodeImageLabel) nodeImageLabel.textContent = "Slika kartice (pozadina)";
+        nodeImageField.hidden = false;
+        nodeImageInput.value = "";
+        renderImagePreview();
         nodeDeleteBtn.hidden = mode !== "edit";
         nodeDeleteBtn.textContent = "Obriši unos";
 
@@ -791,7 +781,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         // Unos
-        const { mode, item } = modalState;
+        const { mode, item, image } = modalState;
         const targetGroupId = nodeGroupSelect.value;
         const targetGroup = locateNode(targetGroupId)?.node || null;
 
@@ -809,12 +799,14 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (mode === "create") {
             const newItem = makeItem(title, lines);
+            newItem.image = image || "";
             targetGroup.children.push(newItem);
             selectedId = newItem.id;
         } else if (item) {
             const found = locateNode(item.id);
             item.title = title;
             item.lines = lines;
+            item.image = image || "";
 
             // Premeštanje u drugu grupu (ako je grupa promenjena).
             if (found && found.parent && found.parent.id !== targetGroup.id) {

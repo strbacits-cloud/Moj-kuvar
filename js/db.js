@@ -445,7 +445,8 @@ function normalizeZaciniNodes(rawNodes) {
                 id: typeof node.id === "string" && node.id ? node.id : newZaciniId("i"),
                 type: "item",
                 title: String(node.title || "Bez naziva"),
-                lines
+                lines,
+                image: typeof node.image === "string" ? node.image : ""
             };
         });
 }
