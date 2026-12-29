@@ -462,14 +462,50 @@ function getZacini() {
 
 let zaciniSaveQueue = Promise.resolve();
 
+// Svi ID-jevi slika u stablu začina.
+function zaciniImageIds(nodes) {
+    const ids = new Set();
+    if (!Array.isArray(nodes)) return ids;
+
+    nodes.forEach(node => {
+        if (!node) return;
+        if (isDriveId(node.image)) ids.add(node.image);
+        if (Array.isArray(node.children)) {
+            zaciniImageIds(node.children).forEach(id => ids.add(id));
+        }
+    });
+
+    return ids;
+}
+
+// Slike koje više nisu u stablu (zamenjene ili uklonjene) idu u korpu na Drive-u.
+// Zove se samo posle uspešnog čuvanja, da stara slika ne nestane ako čuvanje pukne.
+async function trashUnusedZaciniImages(beforeTree, afterTree) {
+    const kept = zaciniImageIds(afterTree?.nodes);
+
+    for (const fileId of zaciniImageIds(beforeTree?.nodes)) {
+        if (kept.has(fileId)) continue;
+        try {
+            await trashDriveFile(fileId);
+        } catch (error) {
+            console.error("Stara slika začina nije obrisana:", error);
+        }
+    }
+}
+
 // Čuvanja idu jedno za drugim, da se ne sudare sa čuvanjem recepta.
 function saveZacini(zacini) {
     if (GUEST_MODE) {
         return Promise.reject(new Error("Ovaj link je samo za gledanje."));
     }
 
-    store.zacini = normalizeZacini(zacini) || { nodes: [] };
-    zaciniSaveQueue = zaciniSaveQueue.catch(() => {}).then(() => persistStore());
+    const previous = store.zacini;
+    const next = normalizeZacini(zacini) || { nodes: [] };
+    store.zacini = next;
+    zaciniSaveQueue = zaciniSaveQueue.catch(() => {}).then(async () => {
+        await persistStore();
+        await trashUnusedZaciniImages(previous, next);
+    });
     return zaciniSaveQueue;
 }
 

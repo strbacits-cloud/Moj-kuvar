@@ -623,7 +623,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function openGroupModal({ mode, group = null, parent = null }) {
-        modalState = { type: "group", mode, group, parent, image: group?.image || "" };
+        modalState = { type: "group", mode, group, parent, image: group?.image || "", pendingUploads: [] };
 
         if (mode === "create") {
             nodeModalTitle.textContent = parent ? "Nova podgrupa" : "Nova grana";
@@ -650,7 +650,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function openItemModal({ mode, item = null, groupId = null }) {
-        modalState = { type: "item", mode, item, image: item?.image || "" };
+        modalState = { type: "item", mode, item, image: item?.image || "", pendingUploads: [] };
 
         nodeModalTitle.textContent = mode === "create" ? "Novi unos" : "Izmeni unos";
         nodeSaveBtn.textContent = mode === "create" ? "Dodaj" : "Sačuvaj";
@@ -688,9 +688,21 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function closeNodeModal() {
+        discardPendingUploads();
         nodeModal.hidden = true;
         document.body.style.overflow = "";
         modalState = null;
+    }
+
+    // Slike poslate u ovom otvaranju modala koje nisu sačuvane brišu se sa Drive-a.
+    function discardPendingUploads(keepIds = []) {
+        if (!modalState?.pendingUploads?.length) return;
+        const keep = new Set(keepIds.filter(Boolean));
+        modalState.pendingUploads.forEach(id => {
+            if (keep.has(id) || typeof trashDriveFile !== "function") return;
+            trashDriveFile(id).catch(error => console.error("Nova slika nije obrisana:", error));
+        });
+        modalState.pendingUploads = [];
     }
 
     nodeModal.querySelectorAll("[data-close-modal]").forEach(btn => {
@@ -716,6 +728,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         try {
             const uploaded = await uploadMedia(file);
             if (!modalState) return;
+            modalState.pendingUploads.push(uploaded.url);
             modalState.image = uploaded.url;
             renderImagePreview();
             showToast("Slika je poslata. Klikni „Sačuvaj“.", "success");
@@ -774,6 +787,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 selectedNodeId = group.id;
             }
 
+            discardPendingUploads([image]);
             closeNodeModal();
             renderAll();
             await persistTree();
@@ -824,6 +838,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         searchQuery = "";
         searchInput.value = "";
 
+        discardPendingUploads([image]);
         closeNodeModal();
         renderAll();
         await persistTree();
