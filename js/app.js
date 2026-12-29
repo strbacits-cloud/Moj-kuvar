@@ -65,6 +65,50 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (guestMode) document.body.classList.add("guest-mode");
 
     // ==========================================
+    // 4c. LIČNO OMILJENO (samo u ovom pregledaču)
+    // ==========================================
+    // Vlasnik menja polje "favorite" u receptu (zajedničko za sve).
+    // Gost ne menja podatke, pa njegove omiljene recepte pamtimo u pregledaču.
+
+    const PERSONAL_FAVORITES_KEY = "mojKuvarOmiljeno_v1";
+
+    function loadPersonalFavorites() {
+        try {
+            const raw = localStorage.getItem(PERSONAL_FAVORITES_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return new Set(Array.isArray(parsed) ? parsed : []);
+        } catch {
+            return new Set();
+        }
+    }
+
+    const personalFavorites = loadPersonalFavorites();
+
+    function savePersonalFavorites() {
+        try {
+            localStorage.setItem(PERSONAL_FAVORITES_KEY, JSON.stringify(Array.from(personalFavorites)));
+        } catch (error) {
+            console.error("Omiljeno nije sačuvano u pregledaču:", error);
+        }
+    }
+
+    function isRecipeFavorite(recipe) {
+        if (!recipe) return false;
+        if (guestMode) return personalFavorites.has(recipe.id);
+        return Boolean(recipe.favorite);
+    }
+
+    function toggleRecipeFavorite(recipe) {
+        if (guestMode) {
+            if (personalFavorites.has(recipe.id)) personalFavorites.delete(recipe.id);
+            else personalFavorites.add(recipe.id);
+            savePersonalFavorites();
+            return null;
+        }
+        return { ...recipe, favorite: !recipe.favorite };
+    }
+
+    // ==========================================
     // 2. PROVERA HTML ELEMENATA
     // ==========================================
 
@@ -813,7 +857,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function rebuildFilterAndEditorLists(recipes = cachedRecipes) {
-        const favCount = recipes.filter(r => r.favorite).length;
+        const favCount = recipes.filter(r => isRecipeFavorite(r)).length;
         const tagCounts = new Map();
         const catCounts = new Map();
         const ingCounts = new Map();
@@ -1018,7 +1062,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             const query = searchQuery.trim().toLowerCase();
 
             const filteredRecipes = recipes.filter(recipe => {
-                if (onlyFavorites && !recipe.favorite) return false;
+                if (onlyFavorites && !isRecipeFavorite(recipe)) return false;
 
                 const recipeTags = new Set(getRecipeTags(recipe));
                 if (selectedTagFilters.size > 0) {
@@ -1075,20 +1119,23 @@ document.addEventListener("DOMContentLoaded", async () => {
                 topRow.className = "recipe-card-top";
                 topRow.appendChild(createTextElement("h3", recipe.name));
 
-                if (!guestMode) {
-                    const favBtn = document.createElement("button");
-                    favBtn.type = "button";
-                    favBtn.className = `favorite-star-btn ${recipe.favorite ? "is-active" : ""}`;
-                    favBtn.textContent = recipe.favorite ? "★" : "☆";
-                    favBtn.setAttribute("aria-pressed", String(Boolean(recipe.favorite)));
-                    favBtn.setAttribute("aria-label", "Omiljeno");
-                    favBtn.addEventListener("click", async event => {
-                        event.stopPropagation();
-                        await updateRecipe({ ...recipe, favorite: !recipe.favorite });
-                        await renderRecipes({ refreshDb: true });
-                    });
-                    topRow.appendChild(favBtn);
-                }
+                const favBtn = document.createElement("button");
+                favBtn.type = "button";
+                favBtn.className = `favorite-star-btn ${isRecipeFavorite(recipe) ? "is-active" : ""}`;
+                favBtn.textContent = isRecipeFavorite(recipe) ? "★" : "☆";
+                favBtn.setAttribute("aria-pressed", String(isRecipeFavorite(recipe)));
+                favBtn.setAttribute("aria-label", "Omiljeno");
+                favBtn.addEventListener("click", async event => {
+                    event.stopPropagation();
+                    const updated = toggleRecipeFavorite(recipe);
+                    if (guestMode) {
+                        renderRecipes();
+                        return;
+                    }
+                    await updateRecipe(updated);
+                    await renderRecipes({ refreshDb: true });
+                });
+                topRow.appendChild(favBtn);
                 card.appendChild(topRow);
 
                 const metaParts = [];
@@ -1409,19 +1456,26 @@ document.addEventListener("DOMContentLoaded", async () => {
             actions.appendChild(cookButton);
         }
 
-        if (!guestMode) {
-            const favButton = document.createElement("button");
-            favButton.type = "button";
-            favButton.className = `favorite-toggle ${recipe.favorite ? "is-active" : ""}`;
-            favButton.textContent = recipe.favorite ? "★ Omiljeno" : "☆ Omiljeno";
-            favButton.addEventListener("click", async () => {
-                const updated = { ...recipe, favorite: !recipe.favorite, updatedAt: new Date().toISOString() };
-                await updateRecipe(updated);
-                cachedRecipes = await getAllRecipes();
-                showRecipeDetails(updated);
-            });
-            actions.appendChild(favButton);
+        const favButton = document.createElement("button");
+        favButton.type = "button";
+        favButton.className = `favorite-toggle ${isRecipeFavorite(recipe) ? "is-active" : ""}`;
+        favButton.textContent = isRecipeFavorite(recipe) ? "★ Omiljeno" : "☆ Omiljeno";
+        favButton.addEventListener("click", async () => {
+            if (guestMode) {
+                toggleRecipeFavorite(recipe);
+                await renderRecipes();
+                const fresh = cachedRecipes.find(r => r.id === recipe.id) || recipe;
+                showRecipeDetails(fresh);
+                return;
+            }
+            const updated = { ...recipe, favorite: !recipe.favorite, updatedAt: new Date().toISOString() };
+            await updateRecipe(updated);
+            cachedRecipes = await getAllRecipes();
+            showRecipeDetails(updated);
+        });
+        actions.appendChild(favButton);
 
+        if (!guestMode) {
             const editButton = document.createElement("button");
             editButton.type = "button";
             editButton.textContent = "Izmeni recept";
