@@ -417,6 +417,15 @@ main {
     color: #d49b12;
 }
 
+/* Gost samo vidi zvezdicu, ne može da je klikne. */
+.favorite-star-static {
+    color: #d49b12;
+    padding: 2px 6px;
+    font-size: 20px;
+    line-height: 1;
+    flex-shrink: 0;
+}
+
 
 /* ========================================
    DUGMAD
