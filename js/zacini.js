@@ -2,6 +2,7 @@
 // Nezavisna je od recepata: svoja pretraga, svoje grupe, svoj prikaz.
 // Podaci stoje u kuvar.json na Google Drive-u (polje „zacini").
 // Gost (?gost=1) samo gleda; vlasnik pravi i menja grupe i unose.
+// Levo se klikne grupa ili unos; desno je uvek samo jedna kartica.
 
 document.addEventListener("DOMContentLoaded", async () => {
 
@@ -26,6 +27,12 @@ document.addEventListener("DOMContentLoaded", async () => {
     const nodeLinesInput = document.getElementById("nodeLinesInput");
     const nodeGroupField = document.getElementById("nodeGroupField");
     const nodeGroupSelect = document.getElementById("nodeGroupSelect");
+    const nodeImageField = document.getElementById("nodeImageField");
+    const nodeImagePreview = document.getElementById("nodeImagePreview");
+    const nodeImageEmpty = document.getElementById("nodeImageEmpty");
+    const nodeImageInput = document.getElementById("nodeImageInput");
+    const nodeImageRemove = document.getElementById("nodeImageRemove");
+    const nodeDeleteBtn = document.getElementById("nodeDeleteBtn");
     const nodeSaveBtn = document.getElementById("nodeSaveBtn");
 
     const guestMode = typeof isGuestMode === "function" && isGuestMode();
@@ -116,7 +123,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     // ==========================================
 
     let tree = { nodes: [] };
-    let selectedGroupId = null;
+    // Izabrana grupa ili unos (jedan čvor).
+    let selectedNodeId = null;
     let searchQuery = "";
     // Koje su grupe otvorene u drvetu (prikazuju podgrupe i unose).
     const expandedGroups = new Set();
@@ -131,7 +139,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     function makeGroup(title) {
-        return { id: makeId("g"), type: "group", title, children: [] };
+        return { id: makeId("g"), type: "group", title, image: "", children: [] };
     }
 
     function makeItem(title, lines = []) {
@@ -246,7 +254,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         branch.className = "zt-branch";
 
         const row = document.createElement("div");
-        row.className = "zt-row" + (node.id === selectedGroupId ? " is-selected" : "");
+        row.className = "zt-row" + (node.id === selectedNodeId ? " is-selected" : "");
         if (node.type === "item") row.classList.add("zt-row-item");
 
         if (node.type === "group") {
@@ -273,17 +281,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         titleBtn.title = node.title;
 
         if (node.type === "group") {
-            titleBtn.addEventListener("click", () => selectGroup(node.id));
+            titleBtn.addEventListener("click", () => selectNode(node.id));
             row.appendChild(titleBtn);
 
             if (node.children.length) {
                 row.appendChild(el("span", "zt-count", String(countItemsDeep(node.children))));
             }
         } else {
-            // Unos u drvetu vodi u njegovu grupu.
-            titleBtn.addEventListener("click", () => {
-                if (parent) selectGroup(parent.id);
-            });
+            titleBtn.addEventListener("click", () => selectNode(node.id));
             row.appendChild(titleBtn);
         }
 
@@ -304,13 +309,13 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderTree();
     }
 
-    function selectGroup(id, options = {}) {
+    function selectNode(id) {
         const found = locateNode(id);
-        if (!found || found.node.type !== "group") return;
+        if (!found) return;
 
-        selectedGroupId = id;
+        selectedNodeId = id;
         found.path.forEach(group => expandedGroups.add(group.id));
-        expandedGroups.add(id);
+        if (found.node.type === "group") expandedGroups.add(id);
 
         if (searchQuery) {
             searchQuery = "";
@@ -326,13 +331,37 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 
     // ==========================================
-    // 8. PRIKAZ: GLAVNI DEO
+    // 8. PRIKAZ: GLAVNI DEO (jedna kartica)
     // ==========================================
 
     function renderAll() {
         renderTree();
         renderMain();
         summaryEl.textContent = plural(countItemsDeep(tree.nodes), "unos", "unosa");
+    }
+
+    function buildBreadcrumb(found) {
+        const breadcrumb = el("div", "zc-breadcrumb");
+
+        const rootBtn = el("button", null, "Začini");
+        rootBtn.type = "button";
+        rootBtn.addEventListener("click", () => {
+            const firstGroup = tree.nodes.find(n => n.type === "group");
+            if (firstGroup) selectNode(firstGroup.id);
+        });
+        breadcrumb.appendChild(rootBtn);
+
+        found.path.forEach(ancestor => {
+            breadcrumb.appendChild(document.createTextNode(" › "));
+            const btn = el("button", null, ancestor.title);
+            btn.type = "button";
+            btn.addEventListener("click", () => selectNode(ancestor.id));
+            breadcrumb.appendChild(btn);
+        });
+
+        breadcrumb.appendChild(document.createTextNode(" › "));
+        breadcrumb.appendChild(el("span", "zc-breadcrumb-current", found.node.title));
+        return breadcrumb;
     }
 
     function renderMain() {
@@ -343,9 +372,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        const found = selectedGroupId ? locateNode(selectedGroupId) : null;
+        const found = selectedNodeId ? locateNode(selectedNodeId) : null;
 
-        if (!found || found.node.type !== "group") {
+        if (!found) {
             const box = el("div", "zc-empty");
             box.appendChild(el("strong", null, "Još nema grupa."));
             box.appendChild(document.createTextNode("Napravi prvu granu i onda u njoj podgrupe i unose."));
@@ -353,28 +382,18 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
+        mainEl.appendChild(buildBreadcrumb(found));
+
+        if (found.node.type === "group") {
+            renderGroupPage(found);
+        } else {
+            renderItemPage(found);
+        }
+    }
+
+    function renderGroupPage(found) {
         const group = found.node;
 
-        // Putanja (breadcrumb): Začini › grupa › podgrupa
-        const breadcrumb = el("div", "zc-breadcrumb");
-        const rootBtn = el("button", null, "Začini");
-        rootBtn.type = "button";
-        rootBtn.addEventListener("click", () => {
-            if (tree.nodes[0]) selectGroup(tree.nodes[0].id);
-        });
-        breadcrumb.appendChild(rootBtn);
-        found.path.forEach(ancestor => {
-            breadcrumb.appendChild(document.createTextNode(" › "));
-            const btn = el("button", null, ancestor.title);
-            btn.type = "button";
-            btn.addEventListener("click", () => selectGroup(ancestor.id));
-            breadcrumb.appendChild(btn);
-        });
-        breadcrumb.appendChild(document.createTextNode(" › "));
-        breadcrumb.appendChild(document.createTextNode(group.title));
-        mainEl.appendChild(breadcrumb);
-
-        // Naslov i dugmad (dugmad samo za vlasnika)
         const head = el("div", "zc-head");
         const headText = el("div");
         headText.appendChild(el("h2", "zc-title", group.title));
@@ -395,24 +414,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 openItemModal({ mode: "create", groupId: group.id });
             }));
 
-            actions.appendChild(makeButton("✎ Preimenuj", "Promeni naziv grupe", "zc-btn", () => {
+            actions.appendChild(makeButton("✎ Izmeni", "Izmeni grupu i sliku", "zc-btn", () => {
                 openGroupModal({ mode: "edit", group });
-            }));
-
-            const upBtn = makeButton("↑", "Pomeri grupu gore", "zc-btn", async () => {
-                await moveNode(found, -1);
-            });
-            upBtn.disabled = found.index === 0;
-            actions.appendChild(upBtn);
-
-            const downBtn = makeButton("↓", "Pomeri grupu dole", "zc-btn", async () => {
-                await moveNode(found, 1);
-            });
-            downBtn.disabled = found.index === found.list.length - 1;
-            actions.appendChild(downBtn);
-
-            actions.appendChild(makeButton("🗑 Obriši", "Obriši grupu i sve u njoj", "zc-btn zc-btn-danger", async () => {
-                await deleteGroup(group);
             }));
 
             head.appendChild(actions);
@@ -420,82 +423,57 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         mainEl.appendChild(head);
 
-        // Sadržaj grupe: podgrupe i unosi
-        if (!group.children.length) {
-            const box = el("div", "zc-empty");
-            box.appendChild(el("strong", null, "Grupa je prazna."));
+        // Slika grupe (ili mesto za nju).
+        if (group.image) {
+            const figure = el("figure", "zc-group-figure");
+            const image = document.createElement("img");
+            image.className = "zc-group-image";
+            image.alt = group.title;
+            if (typeof setProgressiveImageSrc === "function") setProgressiveImageSrc(image, group.image);
+            else image.src = group.image;
+            figure.appendChild(image);
+            mainEl.appendChild(figure);
+        } else {
+            const box = el("div", "zc-group-image-empty");
+            box.appendChild(el("strong", null, "Nema slike."));
             box.appendChild(document.createTextNode(
-                guestMode ? "Još nema sadržaja u ovoj grupi." : "Dodaj podgrupu ili unos dugmadima iznad."
+                guestMode ? "Ova grupa još nema sliku." : "Dodaj sliku kroz „✎ Izmeni“ iznad."
             ));
             mainEl.appendChild(box);
-            return;
         }
 
-        const grid = el("div", "zc-grid");
-        group.children.forEach(child => {
-            if (child.type === "group") grid.appendChild(buildGroupCard(child));
-            else grid.appendChild(buildItemCard(child, group));
-        });
-        mainEl.appendChild(grid);
+        // Brzi linkovi na sadržaj grupe (isti posao kao klik u drvetu).
+        if (group.children.length) {
+            const linksBox = el("div", "zc-group-links");
+            group.children.forEach(child => {
+                const btn = el("button", "zc-group-link");
+                btn.type = "button";
+                if (child.type === "group") {
+                    btn.appendChild(el("span", "zc-group-arrow", "▸"));
+                    btn.appendChild(el("span", "zc-group-link-title", child.title));
+                    btn.appendChild(el("span", "zc-group-link-meta", plural(countItemsDeep(child.children), "unos", "unosa")));
+                } else {
+                    btn.appendChild(el("span", "zc-group-link-title", child.title));
+                }
+                btn.addEventListener("click", () => selectNode(child.id));
+                linksBox.appendChild(btn);
+            });
+            mainEl.appendChild(linksBox);
+        }
     }
 
-    function makeButton(label, title, className, onClick) {
-        const btn = el("button", className, label);
-        btn.type = "button";
-        btn.title = title;
-        btn.setAttribute("aria-label", title);
-        btn.addEventListener("click", onClick);
-        return btn;
-    }
+    function renderItemPage(found) {
+        const item = found.node;
 
-    function buildGroupCard(group) {
-        const card = el("article", "zc-card zc-card-group");
-        const openBtn = el("button", "zc-card-open");
-        openBtn.type = "button";
-
-        const heading = document.createElement("h3");
-        heading.appendChild(el("span", "zc-group-arrow", "▸"));
-        heading.appendChild(document.createTextNode(group.title));
-        openBtn.appendChild(heading);
-
-        const subgroups = group.children.filter(child => child.type === "group").length;
-        const items = countItemsDeep(group.children);
-        openBtn.appendChild(el("p", "zc-card-meta", `${plural(subgroups, "podgrupa", "podgrupa")} · ${plural(items, "unos", "unosa")}`));
-
-        openBtn.addEventListener("click", () => selectGroup(group.id));
-        card.appendChild(openBtn);
-        return card;
-    }
-
-    function buildItemCard(item, parentGroup) {
-        const card = el("article", "zc-card");
+        const card = el("article", "zc-card zc-card-single");
 
         const head = el("div", "zc-card-head");
         head.appendChild(el("h3", null, item.title));
 
-        if (!guestMode && parentGroup) {
+        if (!guestMode) {
             const tools = el("div", "zc-card-tools");
-            tools.appendChild(makeButton("✎", "Izmeni unos", "zc-btn-icon", () => {
-                openItemModal({ mode: "edit", item, parentGroup });
-            }));
-
-            const parent = locateNode(parentGroup.id) || locateNode(item.id);
-            if (parent) {
-                const upBtn = makeButton("↑", "Pomeri unos gore", "zc-btn-icon", async () => {
-                    await moveNode(parent, -1);
-                });
-                upBtn.disabled = parent.index === 0;
-                tools.appendChild(upBtn);
-
-                const downBtn = makeButton("↓", "Pomeri unos dole", "zc-btn-icon", async () => {
-                    await moveNode(parent, 1);
-                });
-                downBtn.disabled = parent.index === parent.list.length - 1;
-                tools.appendChild(downBtn);
-            }
-
-            tools.appendChild(makeButton("🗑", "Obriši unos", "zc-btn-icon zc-btn-danger", async () => {
-                await deleteItem(item, parentGroup);
+            tools.appendChild(makeButton("✎ Izmeni", "Izmeni unos", "zc-btn", () => {
+                openItemModal({ mode: "edit", item });
             }));
             head.appendChild(tools);
         }
@@ -506,9 +484,20 @@ document.addEventListener("DOMContentLoaded", async () => {
             const list = el("ul", "zc-lines");
             item.lines.forEach(line => list.appendChild(el("li", null, line)));
             card.appendChild(list);
+        } else {
+            card.appendChild(el("p", "zc-card-empty", "Nema opisa."));
         }
 
-        return card;
+        mainEl.appendChild(card);
+    }
+
+    function makeButton(label, title, className, onClick) {
+        const btn = el("button", className, label);
+        btn.type = "button";
+        btn.title = title;
+        btn.setAttribute("aria-label", title);
+        btn.addEventListener("click", onClick);
+        return btn;
     }
 
     // Rezultati pretrage u svim grupama.
@@ -523,7 +512,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         const head = el("div", "zc-head");
         const headText = el("div");
         headText.appendChild(el("h2", "zc-title", "Rezultati pretrage"));
-        headText.appendChild(el("p", "zc-sub", `Nađeno: ${plural(matches.length, "stavka", "stavki")} za „${searchQuery.trim()}"`));
+        headText.appendChild(el("p", "zc-sub", `Nađeno: ${plural(matches.length, "stavka", "stavki")} za „${searchQuery.trim()}“`));
         head.appendChild(headText);
 
         if (!guestMode) {
@@ -543,7 +532,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         const grid = el("div", "zc-grid");
-        matches.forEach(({ node, parent, trail }) => {
+        matches.forEach(({ node, trail }) => {
             const pathText = ["Začini", ...trail.map(group => group.title)].join(" › ");
 
             if (node.type === "group") {
@@ -557,7 +546,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 openBtn.appendChild(heading);
                 openBtn.appendChild(el("p", "zc-card-meta",
                     `${plural(node.children.filter(c => c.type === "group").length, "podgrupa", "podgrupa")} · ${plural(countItemsDeep(node.children), "unos", "unosa")}`));
-                openBtn.addEventListener("click", () => selectGroup(node.id));
+                openBtn.addEventListener("click", () => selectNode(node.id));
                 card.appendChild(openBtn);
                 grid.appendChild(card);
             } else {
@@ -569,9 +558,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     node.lines.forEach(line => list.appendChild(el("li", null, line)));
                     card.appendChild(list);
                 }
-                card.addEventListener("click", () => {
-                    if (parent) selectGroup(parent.id);
-                });
+                card.addEventListener("click", () => selectNode(node.id));
                 grid.appendChild(card);
             }
         });
@@ -580,16 +567,8 @@ document.addEventListener("DOMContentLoaded", async () => {
 
 
     // ==========================================
-    // 9. IZMENA DRVETA (samo vlasnik)
+    // 9. BRISANJE (samo vlasnik, iz modala)
     // ==========================================
-
-    async function moveNode(found, direction) {
-        const target = found.index + direction;
-        if (target < 0 || target >= found.list.length) return;
-        [found.list[found.index], found.list[target]] = [found.list[target], found.list[found.index]];
-        renderAll();
-        await persistTree();
-    }
 
     async function deleteGroup(group) {
         const found = locateNode(group.id);
@@ -606,15 +585,17 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         found.list.splice(found.index, 1);
 
-        if (selectedGroupId === group.id) {
-            selectedGroupId = found.parent ? found.parent.id : (tree.nodes.find(n => n.type === "group")?.id || null);
+        if (!locateNode(selectedNodeId)) {
+            selectedNodeId = found.parent
+                ? found.parent.id
+                : (tree.nodes.find(n => n.type === "group")?.id || null);
         }
 
         renderAll();
         await persistTree();
     }
 
-    async function deleteItem(item, parentGroup) {
+    async function deleteItem(item) {
         const found = locateNode(item.id);
         if (!found) return;
 
@@ -622,6 +603,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (!ok) return;
 
         found.list.splice(found.index, 1);
+
+        if (!locateNode(selectedNodeId)) {
+            selectedNodeId = found.parent?.id || null;
+        }
+
         renderAll();
         await persistTree();
     }
@@ -633,20 +619,42 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     let modalState = null;
 
+    function renderImagePreview() {
+        const image = modalState?.image || "";
+        if (image) {
+            nodeImagePreview.hidden = false;
+            nodeImageEmpty.hidden = true;
+            nodeImageRemove.hidden = false;
+            nodeImagePreview.src = "";
+            if (typeof setProgressiveImageSrc === "function") setProgressiveImageSrc(nodeImagePreview, image);
+            else nodeImagePreview.src = image;
+        } else {
+            nodeImagePreview.hidden = true;
+            nodeImagePreview.removeAttribute("src");
+            nodeImageEmpty.hidden = false;
+            nodeImageRemove.hidden = true;
+        }
+    }
+
     function openGroupModal({ mode, group = null, parent = null }) {
-        modalState = { type: "group", mode, group, parent };
+        modalState = { type: "group", mode, group, parent, image: group?.image || "" };
 
         if (mode === "create") {
             nodeModalTitle.textContent = parent ? "Nova podgrupa" : "Nova grana";
             nodeSaveBtn.textContent = "Dodaj";
         } else {
-            nodeModalTitle.textContent = "Preimenuj grupu";
+            nodeModalTitle.textContent = "Izmeni grupu";
             nodeSaveBtn.textContent = "Sačuvaj";
         }
 
         nodeTitleInput.value = group?.title || "";
         nodeLinesField.hidden = true;
         nodeGroupField.hidden = true;
+        nodeImageField.hidden = mode !== "edit";
+        nodeImageInput.value = "";
+        renderImagePreview();
+        nodeDeleteBtn.hidden = mode !== "edit";
+        nodeDeleteBtn.textContent = "Obriši grupu";
 
         nodeModal.hidden = false;
         document.body.style.overflow = "hidden";
@@ -654,7 +662,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         nodeTitleInput.select();
     }
 
-    function openItemModal({ mode, item = null, groupId = null, parentGroup = null }) {
+    function openItemModal({ mode, item = null, groupId = null }) {
         modalState = { type: "item", mode, item };
 
         nodeModalTitle.textContent = mode === "create" ? "Novi unos" : "Izmeni unos";
@@ -673,13 +681,15 @@ document.addEventListener("DOMContentLoaded", async () => {
             nodeGroupSelect.appendChild(option);
         });
 
-        const currentGroupId = groupId || (parentGroup ? parentGroup.id : "") ||
-            (item ? locateNode(item.id)?.parent?.id : "") ||
+        const currentGroupId = groupId || (item ? locateNode(item.id)?.parent?.id : "") ||
             groups[0]?.node.id || "";
         nodeGroupSelect.value = currentGroupId;
 
         nodeLinesField.hidden = false;
         nodeGroupField.hidden = groups.length === 0;
+        nodeImageField.hidden = true;
+        nodeDeleteBtn.hidden = mode !== "edit";
+        nodeDeleteBtn.textContent = "Obriši unos";
 
         nodeModal.hidden = false;
         document.body.style.overflow = "hidden";
@@ -701,6 +711,49 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (event.key === "Escape" && !nodeModal.hidden) closeNodeModal();
     });
 
+    nodeImageInput.addEventListener("change", async () => {
+        const file = nodeImageInput.files?.[0] || null;
+        nodeImageInput.value = "";
+        if (!file || !modalState) return;
+
+        if (!file.type.startsWith("image/")) {
+            showToast("Izaberi sliku.", "error");
+            return;
+        }
+
+        showToast("Slika se šalje...", "info");
+
+        try {
+            const uploaded = await uploadMedia(file);
+            if (!modalState) return;
+            modalState.image = uploaded.url;
+            renderImagePreview();
+            showToast("Slika je poslata. Klikni „Sačuvaj“.", "success");
+        } catch (error) {
+            console.error("Slanje slike grupe nije uspelo:", error);
+            showToast("Slika nije poslata.", "error");
+        }
+    });
+
+    nodeImageRemove.addEventListener("click", () => {
+        if (!modalState) return;
+        modalState.image = "";
+        renderImagePreview();
+    });
+
+    nodeDeleteBtn.addEventListener("click", async () => {
+        if (!modalState || modalState.mode !== "edit") return;
+        if (modalState.type === "group" && modalState.group) {
+            const group = modalState.group;
+            closeNodeModal();
+            await deleteGroup(group);
+        } else if (modalState.type === "item" && modalState.item) {
+            const item = modalState.item;
+            closeNodeModal();
+            await deleteItem(item);
+        }
+    });
+
     nodeForm.addEventListener("submit", async event => {
         event.preventDefault();
         if (!modalState) return;
@@ -713,20 +766,22 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         if (modalState.type === "group") {
-            const { mode, group, parent } = modalState;
+            const { mode, group, parent, image } = modalState;
 
             if (mode === "create") {
                 const newGroup = makeGroup(title);
                 if (parent) parent.children.push(newGroup);
                 else tree.nodes.push(newGroup);
 
-                selectedGroupId = newGroup.id;
+                selectedNodeId = newGroup.id;
                 if (parent) expandedGroups.add(parent.id);
                 expandedGroups.add(newGroup.id);
                 searchQuery = "";
                 searchInput.value = "";
             } else if (group) {
                 group.title = title;
+                group.image = image || "";
+                selectedNodeId = group.id;
             }
 
             closeNodeModal();
@@ -750,8 +805,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             .map(line => line.trim())
             .filter(Boolean);
 
+        let selectedId = null;
+
         if (mode === "create") {
-            targetGroup.children.push(makeItem(title, lines));
+            const newItem = makeItem(title, lines);
+            targetGroup.children.push(newItem);
+            selectedId = newItem.id;
         } else if (item) {
             const found = locateNode(item.id);
             item.title = title;
@@ -762,11 +821,12 @@ document.addEventListener("DOMContentLoaded", async () => {
                 found.list.splice(found.index, 1);
                 targetGroup.children.push(item);
             }
+            selectedId = item.id;
         }
 
-        // Prikaži grupu u kojoj je unos sada.
+        // Prikaži unos u drvetu i na desnoj strani.
         const targetFound = locateNode(targetGroup.id);
-        selectedGroupId = targetGroup.id;
+        selectedNodeId = selectedId;
         if (targetFound) targetFound.path.forEach(group => expandedGroups.add(group.id));
         expandedGroups.add(targetGroup.id);
         searchQuery = "";
@@ -835,7 +895,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     // Prva grupa je izabrana; grane su otvorene u drvetu.
     const firstGroup = tree.nodes.find(node => node.type === "group");
-    selectedGroupId = firstGroup ? firstGroup.id : null;
+    selectedNodeId = firstGroup ? firstGroup.id : null;
     tree.nodes.forEach(node => {
         if (node.type === "group") expandedGroups.add(node.id);
     });

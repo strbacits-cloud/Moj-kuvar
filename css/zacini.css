@@ -699,3 +699,169 @@ html.dark .zm-footer {
 html.dark .zc-empty strong {
     color: #c9dcba;
 }
+
+
+/* --- Jedna kartica na desnoj strani --- */
+
+.zc-breadcrumb-current {
+    color: #3f5639;
+    font-weight: bold;
+}
+
+.zc-card-single {
+    max-width: 720px;
+}
+
+.zc-card-empty {
+    margin: 8px 0 0;
+    font-size: 14px;
+    color: #6f7469;
+}
+
+
+/* --- Slika grupe --- */
+
+.zc-group-figure {
+    margin: 0 0 18px;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #f4f7f1;
+    border: 1px solid #e7e3d8;
+}
+
+.zc-group-image {
+    display: block;
+    width: 100%;
+    max-height: 420px;
+    object-fit: cover;
+}
+
+.zc-group-image-empty {
+    margin-bottom: 18px;
+    padding: 28px 18px;
+    text-align: center;
+    font-size: 14px;
+    color: #6f7469;
+    background: #f7f8f5;
+    border: 1px dashed #cfd8c8;
+    border-radius: 12px;
+}
+
+.zc-group-image-empty strong {
+    display: block;
+    margin-bottom: 4px;
+    color: #3f5639;
+}
+
+
+/* --- Linkovi na sadržaj grupe --- */
+
+.zc-group-links {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.zc-group-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 7px 12px;
+    font-size: 13px;
+    background: #eef2ea;
+    color: #3f5639;
+    border-radius: 999px;
+}
+
+.zc-group-link:hover {
+    background: #dde5d6;
+    color: #2c3e27;
+}
+
+.zc-group-link .zc-group-arrow {
+    color: #526b4b;
+    font-size: 12px;
+}
+
+.zc-group-link-meta {
+    color: #6f7469;
+    font-size: 12px;
+}
+
+
+/* --- Slika u modalu --- */
+
+.zm-image-box {
+    margin-bottom: 8px;
+    padding: 10px;
+    border: 1px solid #e7e3d8;
+    border-radius: 10px;
+    background: #f7f8f5;
+    text-align: center;
+}
+
+.zm-image-box img {
+    display: block;
+    width: 100%;
+    max-height: 220px;
+    object-fit: contain;
+}
+
+.zm-image-box .zm-help {
+    margin: 0;
+}
+
+#nodeImageField input[type="file"] {
+    margin-bottom: 8px;
+}
+
+#nodeImageRemove {
+    margin: 0 0 6px;
+}
+
+#nodeDeleteBtn {
+    margin-right: auto;
+}
+
+
+/* --- Tamna tema za novi prikaz --- */
+
+html.dark .zc-breadcrumb-current {
+    color: #c9dcba;
+}
+
+html.dark .zc-card-empty,
+html.dark .zc-group-image-empty,
+html.dark .zc-group-link-meta {
+    color: #b3b9ab;
+}
+
+html.dark .zc-group-figure,
+html.dark .zm-image-box {
+    background: #232b1e;
+    border-color: #333b2c;
+}
+
+html.dark .zc-group-image-empty {
+    background: #232b1e;
+    border-color: #3d4a35;
+}
+
+html.dark .zc-group-image-empty strong {
+    color: #c9dcba;
+}
+
+html.dark .zc-group-link {
+    background: #2c3626;
+    color: #cfe0c2;
+}
+
+html.dark .zc-group-link:hover {
+    background: #37432f;
+    color: #e6f0dc;
+}
+
+html.dark .zc-group-link .zc-group-arrow {
+    color: #c9dcba;
+}

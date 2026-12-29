@@ -429,6 +429,7 @@ function normalizeZaciniNodes(rawNodes) {
                     id: typeof node.id === "string" && node.id ? node.id : newZaciniId("g"),
                     type: "group",
                     title: String(node.title || "Bez naziva"),
+                    image: typeof node.image === "string" ? node.image : "",
                     children: normalizeZaciniNodes(node.children)
                 };
             }

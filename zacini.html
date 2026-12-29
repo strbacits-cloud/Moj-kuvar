@@ -8,7 +8,7 @@
     <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
     <link rel="preconnect" href="https://accounts.google.com" crossorigin>
     <link rel="stylesheet" href="css/style.css?v=18">
-    <link rel="stylesheet" href="css/zacini.css?v=1">
+    <link rel="stylesheet" href="css/zacini.css?v=2">
 </head>
 <body>
 
@@ -84,7 +84,19 @@
                 <select id="nodeGroupSelect"></select>
             </div>
 
+            <div id="nodeImageField" hidden>
+                <label for="nodeImageInput">Slika grupe</label>
+                <div class="zm-image-box">
+                    <img id="nodeImagePreview" alt="Slika grupe" hidden>
+                    <p id="nodeImageEmpty" class="zm-help">Nema slike.</p>
+                </div>
+                <input type="file" id="nodeImageInput" accept="image/*">
+                <button type="button" id="nodeImageRemove" class="zc-btn" hidden>Ukloni sliku</button>
+                <p class="zm-help">Slika se šalje na Google Drive kada je izabereš.</p>
+            </div>
+
             <div class="zm-footer">
+                <button type="button" id="nodeDeleteBtn" class="zc-btn zc-btn-danger" hidden>Obriši</button>
                 <button type="button" class="zm-cancel" data-close-modal>Otkaži</button>
                 <button type="submit" id="nodeSaveBtn">Sačuvaj</button>
             </div>
@@ -104,8 +116,8 @@
     </div>
 </div>
 
-<script src="js/db.js?v=20"></script>
-<script src="js/zacini.js?v=1"></script>
+<script src="js/db.js?v=21"></script>
+<script src="js/zacini.js?v=2"></script>
 <script>
     // Gost link (?gost=1) prenosi se i na drugu stranicu.
     if (new URLSearchParams(location.search).get("gost") === "1") {
