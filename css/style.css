@@ -1361,3 +1361,11 @@ button:disabled {
     font-size: 0.9rem;
     color: #b00020;
 }
+
+/* Gost režim: link sa ?gost=1 služi samo za gledanje recepata. */
+body.guest-mode #addRecipe,
+body.guest-mode #exportBackup,
+body.guest-mode #importBackup,
+body.guest-mode .edit-meta-btn {
+    display: none;
+}

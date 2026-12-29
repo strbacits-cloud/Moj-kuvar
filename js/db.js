@@ -2,7 +2,12 @@
 // u folderu "Moj kuvar". Sajt ne koristi server: pristup ide preko Google prijave.
 
 const GOOGLE_CLIENT_ID = "845322503015-ln6jbgifj678i0hrseace8j73ahpfipu.apps.googleusercontent.com";
-const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+// Gost režim: link sa ?gost=1 služi samo za gledanje recepata.
+// Gost se prijavi svojim Google nalogom i dobija dozvolu samo za čitanje.
+const GUEST_MODE = new URLSearchParams(window.location.search).get("gost") === "1";
+const DRIVE_SCOPE = GUEST_MODE
+    ? "https://www.googleapis.com/auth/drive.readonly"
+    : "https://www.googleapis.com/auth/drive.file";
 const DRIVE_FOLDER_NAME = "Moj kuvar";
 const DRIVE_DATA_NAME = "kuvar.json";
 const DRIVE_FILES_API = "https://www.googleapis.com/drive/v3/files";
@@ -44,7 +49,12 @@ function loadGoogleLibrary() {
     });
 }
 
-const TOKEN_CACHE_KEY = "mojKuvarToken_v1";
+// Gost i vlasnik imaju različite dozvole, pa svako ima svoj ključ keša.
+const TOKEN_CACHE_KEY = GUEST_MODE ? "mojKuvarTokenGost_v1" : "mojKuvarToken_v1";
+
+function isGuestMode() {
+    return GUEST_MODE;
+}
 
 // Token traje oko 1 sat. Čuvamo ga u sessionStorage, da osvežavanje
 // strane u istom tabu ne traži ponovnu prijavu.
@@ -134,7 +144,16 @@ async function waitForGoogleSignIn() {
     return new Promise(resolve => {
         const gate = document.createElement("div");
         gate.className = "drive-gate";
-        gate.innerHTML = `
+        gate.innerHTML = GUEST_MODE
+            ? `
+            <div class="drive-gate-card">
+                <h2>Prijavi se za gledanje</h2>
+                <p>Recepti su u deljenom Google Drive-u. Prijavi se svojim Google nalogom da ih vidiš. Ovaj link je samo za gledanje.</p>
+                <button type="button" class="drive-gate-button">Prijavi se Google nalogom</button>
+                <p class="drive-gate-note" hidden></p>
+            </div>
+        `
+            : `
             <div class="drive-gate-card">
                 <h2>Poveži Google Drive</h2>
                 <p>Recepti, slike i video čuvaju se u tvom Google Drive-u, u folderu „Moj kuvar".</p>
@@ -220,6 +239,10 @@ async function ensureFolder() {
         return folderId;
     }
 
+    if (GUEST_MODE) {
+        throw new Error("Folder „Moj kuvar“ nije podeljen sa ovim Google nalogom. Zamoli vlasnika da podeli folder.");
+    }
+
     const response = await driveFetch(DRIVE_FILES_API, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -279,6 +302,10 @@ async function openDatabase() {
 }
 
 async function persistStore() {
+    if (GUEST_MODE) {
+        throw new Error("Ovaj link je samo za gledanje. Izmene nisu moguće.");
+    }
+
     const content = new Blob([JSON.stringify(store, null, 2)], { type: "application/json" });
 
     if (!dataFileId) {

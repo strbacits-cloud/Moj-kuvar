@@ -52,6 +52,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     const videoPreview = document.getElementById("videoPreview");
     const recipeNotes = document.getElementById("recipeNotes");
 
+    // Gost režim (?gost=1): samo gledanje. Dugmad za izmenu se skrivaju.
+    const guestMode = typeof isGuestMode === "function" && isGuestMode();
+    if (guestMode) document.body.classList.add("guest-mode");
+
     // ==========================================
     // 2. PROVERA HTML ELEMENATA
     // ==========================================
@@ -933,29 +937,32 @@ document.addEventListener("DOMContentLoaded", async () => {
         await openDatabase();
         console.log("MojKuvarDB: Podaci su učitani sa Google Drive-a.");
 
-        // Starije slike stoje u kuvar.json kao base64. Prebacujemo ih na Drive,
-        // da brisanje recepta može da obriše i njegove fajlove.
-        try {
-            const migration = await migrateInlineMedia();
-            if (migration.moved) {
-                showToast(`Slike i video su premešteni na Drive: ${migration.moved}.`, "success");
+        // Gost ne menja podatke, pa preskačemo premeštanje i proveru.
+        if (!guestMode) {
+            // Starije slike stoje u kuvar.json kao base64. Prebacujemo ih na Drive,
+            // da brisanje recepta može da obriše i njegove fajlove.
+            try {
+                const migration = await migrateInlineMedia();
+                if (migration.moved) {
+                    showToast(`Slike i video su premešteni na Drive: ${migration.moved}.`, "success");
+                }
+                if (migration.failed) {
+                    showToast(`Nije premešteno fajlova: ${migration.failed}.`, "error");
+                }
+            } catch (error) {
+                console.error("Premeštanje slika na Drive nije uspelo:", error);
+                showToast("Slike nisu premeštene na Drive.", "error");
             }
-            if (migration.failed) {
-                showToast(`Nije premešteno fajlova: ${migration.failed}.`, "error");
-            }
-        } catch (error) {
-            console.error("Premeštanje slika na Drive nije uspelo:", error);
-            showToast("Slike nisu premeštene na Drive.", "error");
-        }
 
-        // Slike i video koji su ručno obrisani na Drive-u uklanjaju se iz recepata.
-        try {
-            const removedRefs = await pruneMissingMedia();
-            if (removedRefs) {
-                showToast(`Uklonjeno slika i videa kojih nema na Drive-u: ${removedRefs}.`, "info");
+            // Slike i video koji su ručno obrisani na Drive-u uklanjaju se iz recepata.
+            try {
+                const removedRefs = await pruneMissingMedia();
+                if (removedRefs) {
+                    showToast(`Uklonjeno slika i videa kojih nema na Drive-u: ${removedRefs}.`, "info");
+                }
+            } catch (error) {
+                console.error("Provera slika na Drive-u nije uspela:", error);
             }
-        } catch (error) {
-            console.error("Provera slika na Drive-u nije uspela:", error);
         }
     } catch (error) {
         console.error("Greška pri otvaranju baze:", error);
@@ -1059,18 +1066,20 @@ document.addEventListener("DOMContentLoaded", async () => {
                 topRow.className = "recipe-card-top";
                 topRow.appendChild(createTextElement("h3", recipe.name));
 
-                const favBtn = document.createElement("button");
-                favBtn.type = "button";
-                favBtn.className = `favorite-star-btn ${recipe.favorite ? "is-active" : ""}`;
-                favBtn.textContent = recipe.favorite ? "★" : "☆";
-                favBtn.setAttribute("aria-pressed", String(Boolean(recipe.favorite)));
-                favBtn.setAttribute("aria-label", "Omiljeno");
-                favBtn.addEventListener("click", async event => {
-                    event.stopPropagation();
-                    await updateRecipe({ ...recipe, favorite: !recipe.favorite });
-                    await renderRecipes({ refreshDb: true });
-                });
-                topRow.appendChild(favBtn);
+                if (!guestMode) {
+                    const favBtn = document.createElement("button");
+                    favBtn.type = "button";
+                    favBtn.className = `favorite-star-btn ${recipe.favorite ? "is-active" : ""}`;
+                    favBtn.textContent = recipe.favorite ? "★" : "☆";
+                    favBtn.setAttribute("aria-pressed", String(Boolean(recipe.favorite)));
+                    favBtn.setAttribute("aria-label", "Omiljeno");
+                    favBtn.addEventListener("click", async event => {
+                        event.stopPropagation();
+                        await updateRecipe({ ...recipe, favorite: !recipe.favorite });
+                        await renderRecipes({ refreshDb: true });
+                    });
+                    topRow.appendChild(favBtn);
+                }
                 card.appendChild(topRow);
 
                 card.appendChild(createTextElement("p", recipe.category || "Bez kategorije"));
@@ -1135,44 +1144,46 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
         actions.appendChild(backButton);
 
-        const favButton = document.createElement("button");
-        favButton.type = "button";
-        favButton.className = `favorite-toggle ${recipe.favorite ? "is-active" : ""}`;
-        favButton.textContent = recipe.favorite ? "★ Omiljeno" : "☆ Omiljeno";
-        favButton.addEventListener("click", async () => {
-            const updated = { ...recipe, favorite: !recipe.favorite, updatedAt: new Date().toISOString() };
-            await updateRecipe(updated);
-            cachedRecipes = await getAllRecipes();
-            showRecipeDetails(updated);
-        });
-        actions.appendChild(favButton);
+        if (!guestMode) {
+            const favButton = document.createElement("button");
+            favButton.type = "button";
+            favButton.className = `favorite-toggle ${recipe.favorite ? "is-active" : ""}`;
+            favButton.textContent = recipe.favorite ? "★ Omiljeno" : "☆ Omiljeno";
+            favButton.addEventListener("click", async () => {
+                const updated = { ...recipe, favorite: !recipe.favorite, updatedAt: new Date().toISOString() };
+                await updateRecipe(updated);
+                cachedRecipes = await getAllRecipes();
+                showRecipeDetails(updated);
+            });
+            actions.appendChild(favButton);
 
-        const editButton = document.createElement("button");
-        editButton.type = "button";
-        editButton.textContent = "Izmeni recept";
-        editButton.addEventListener("click", () => {
-            pushHistory({ page: "editor", recipeId: recipe.id });
-            openRecipeForEditing(recipe);
-        });
-        actions.appendChild(editButton);
+            const editButton = document.createElement("button");
+            editButton.type = "button";
+            editButton.textContent = "Izmeni recept";
+            editButton.addEventListener("click", () => {
+                pushHistory({ page: "editor", recipeId: recipe.id });
+                openRecipeForEditing(recipe);
+            });
+            actions.appendChild(editButton);
 
-        const deleteButton = document.createElement("button");
-        deleteButton.type = "button";
-        deleteButton.textContent = "Obriši recept";
-        deleteButton.className = "delete-recipe-button";
-        deleteButton.addEventListener("click", async () => {
-            const confirmed = await showConfirm(
-                `Da li sigurno želiš da obrišeš recept "${recipe.name}"?`
-            );
-            if (!confirmed) return;
-            await deleteRecipe(recipe.id);
-            revokeURLs(detailObjectUrls);
-            await renderRecipes({ refreshDb: true });
-            replaceHistory({ page: "home" });
-            showPage("home");
-            showToast("Recept je obrisan zajedno sa slikama i videom.", "info");
-        });
-        actions.appendChild(deleteButton);
+            const deleteButton = document.createElement("button");
+            deleteButton.type = "button";
+            deleteButton.textContent = "Obriši recept";
+            deleteButton.className = "delete-recipe-button";
+            deleteButton.addEventListener("click", async () => {
+                const confirmed = await showConfirm(
+                    `Da li sigurno želiš da obrišeš recept "${recipe.name}"?`
+                );
+                if (!confirmed) return;
+                await deleteRecipe(recipe.id);
+                revokeURLs(detailObjectUrls);
+                await renderRecipes({ refreshDb: true });
+                replaceHistory({ page: "home" });
+                showPage("home");
+                showToast("Recept je obrisan zajedno sa slikama i videom.", "info");
+            });
+            actions.appendChild(deleteButton);
+        }
 
         recipeDetails.appendChild(actions);
         recipeDetails.appendChild(createTextElement("h2", recipe.name));
