@@ -373,6 +373,13 @@ main {
     height: 165px;
     object-fit: cover;
     border-radius: 8px;
+    background: #efe9dc;
+}
+
+/* Kartice van ekrana se ne crtaju dok ne dođu na red. */
+.recipe-list .recipe-card {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 360px;
 }
 
 .recipe-badges {

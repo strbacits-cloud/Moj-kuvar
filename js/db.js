@@ -23,6 +23,10 @@ let dataFileId = null;
 let dataFileModifiedTime = null;
 
 const mediaUrlCache = new Map();
+// Spisak fajlova u folderu: ID -> { name, thumbnailLink }.
+// Jedan upit daje male sličice za sve kartice, bez skidanja velikih slika.
+const mediaIndex = new Map();
+let mediaIndexPromise = null;
 let store = { meta: null, recipes: [] };
 
 // ==========================================
@@ -607,6 +611,8 @@ async function trashDriveFile(id) {
         URL.revokeObjectURL(cached);
         mediaUrlCache.delete(id);
     }
+
+    mediaIndex.delete(id);
 }
 
 async function trashDriveFiles(ids) {
@@ -626,6 +632,16 @@ async function trashDriveFiles(ids) {
 
 // Svi fajlovi u folderu "Moj kuvar" (bez kuvar.json).
 async function listFolderMediaFiles() {
+    // Ako je spisak već učitan za sličice, ne tražimo ga ponovo.
+    if (mediaIndex.size > 0) {
+        const files = [];
+        mediaIndex.forEach(file => {
+            if (file.id === dataFileId) return;
+            files.push({ id: file.id, name: file.name || "" });
+        });
+        return files;
+    }
+
     const folder = await ensureFolder();
     const files = [];
     let pageToken = "";
@@ -633,7 +649,7 @@ async function listFolderMediaFiles() {
     do {
         const params = new URLSearchParams({
             q: `'${folder}' in parents and trashed = false and mimeType != '${FOLDER_MIME}'`,
-            fields: "nextPageToken, files(id,name)",
+            fields: "nextPageToken, files(id,name,thumbnailLink)",
             pageSize: "1000"
         });
         if (pageToken) params.set("pageToken", pageToken);
@@ -647,6 +663,7 @@ async function listFolderMediaFiles() {
         const data = await response.json();
 
         (data.files || []).forEach(file => {
+            mediaIndex.set(file.id, file);
             if (file.id === dataFileId) return;
             files.push(file);
         });
@@ -745,9 +762,92 @@ async function resolveMediaUrl(reference) {
 
 // Postavlja izvor slike ili videa bez čekanja.
 function setMediaSrc(element, reference) {
+    element.decoding = "async";
+
     resolveMediaUrl(reference)
         .then(url => {
             if (url) element.src = url;
         })
         .catch(error => console.error("Medij se ne može prikazati:", error));
+}
+
+// ==========================================
+// MALE SLIČICE ZA KARTICE
+// ==========================================
+
+// Učitava spisak fajlova sa malim sličicama. Jedan upit za ceo folder.
+async function loadMediaIndex() {
+    const folder = await ensureFolder();
+    let pageToken = "";
+
+    do {
+        const params = new URLSearchParams({
+            q: `'${folder}' in parents and trashed = false and mimeType != '${FOLDER_MIME}'`,
+            fields: "nextPageToken, files(id,name,thumbnailLink)",
+            pageSize: "1000"
+        });
+        if (pageToken) params.set("pageToken", pageToken);
+
+        const response = await driveFetch(`${DRIVE_FILES_API}?${params}`);
+
+        if (!response.ok) {
+            throw new Error(`Spisak sličica nije učitan (${response.status}).`);
+        }
+
+        const data = await response.json();
+        (data.files || []).forEach(file => mediaIndex.set(file.id, file));
+
+        pageToken = data.nextPageToken || "";
+    } while (pageToken);
+
+    return mediaIndex;
+}
+
+// Učitava spisak samo jednom. Ako ne uspe, sledeći poziv pokušava ponovo.
+function ensureMediaIndex() {
+    if (!mediaIndexPromise) {
+        mediaIndexPromise = loadMediaIndex().catch(error => {
+            console.error("Sličice nisu učitane:", error);
+            mediaIndexPromise = null;
+            return null;
+        });
+    }
+
+    return mediaIndexPromise;
+}
+
+// Mala slika sa Drive-a (do 480 piksela). Prazno ako sličice nema.
+function thumbnailUrlOf(reference) {
+    if (!isDriveId(reference)) return "";
+
+    const link = mediaIndex.get(reference)?.thumbnailLink;
+    if (!link) return "";
+
+    // Drive daje sličicu oko 220 piksela; tražimo veću, da ne bude mutna.
+    return link.replace(/=s\d+(-c)?$/, "=s480").replace(/=w\d+-h\d+$/, "=w480");
+}
+
+// Za kartice: prvo mala sličica, tek ako je nema ide cela slika sa Drive-a.
+function setCardImageSrc(element, reference) {
+    if (!reference) return;
+
+    element.loading = "lazy";
+    element.decoding = "async";
+
+    if (!isDriveId(reference)) {
+        setMediaSrc(element, reference);
+        return;
+    }
+
+    const small = thumbnailUrlOf(reference);
+    if (small) {
+        element.src = small;
+        return;
+    }
+
+    ensureMediaIndex().then(() => {
+        const url = thumbnailUrlOf(reference);
+        if (url) element.src = url;
+        else setMediaSrc(element, reference);
+    });
 }

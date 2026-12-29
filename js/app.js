@@ -625,7 +625,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         galleryThumbs.innerHTML = "";
         galleryPhotos.forEach((item, idx) => {
             const thumb = document.createElement("img");
-            setMediaSrc(thumb, item.url);
+            setCardImageSrc(thumb, item.url);
             thumb.alt = item.alt;
             thumb.className = `gallery-thumb ${idx === galleryIndex ? "is-active" : ""}`;
             thumb.addEventListener("click", () => {
@@ -955,6 +955,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         await openDatabase();
         console.log("MojKuvarDB: Podaci su učitani sa Google Drive-a.");
 
+        // Jedan spisak fajlova služi za male sličice na karticama
+        // i za proveru medija ispod, pa se ne traži dvaput.
+        try {
+            await ensureMediaIndex();
+        } catch (error) {
+            console.error("Spisak sličica nije učitan:", error);
+        }
+
         // Gost ne menja podatke, pa preskačemo premeštanje i proveru.
         if (!guestMode) {
             // Starije slike stoje u kuvar.json kao base64. Prebacujemo ih na Drive,
@@ -1075,7 +1083,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 const photo = recipe.photos?.[mainIndex];
                 if (mediaRef(photo)) {
                     const image = document.createElement("img");
-                    setMediaSrc(image, mediaRef(photo));
+                    setCardImageSrc(image, mediaRef(photo));
                     image.alt = recipe.name || "Fotografija recepta";
                     image.className = "recipe-card-image";
                     card.appendChild(image);
