@@ -1,0 +1,438 @@
+{
+  "nodes": [
+    {
+      "id": "g4",
+      "type": "group",
+      "title": "Sinonimi i zamene",
+      "children": [
+        {
+          "id": "g1",
+          "type": "group",
+          "title": "Sinonimi",
+          "children": [
+            {
+              "id": "i1",
+              "type": "item",
+              "title": "Timijan = Majčina dušica",
+              "lines": [
+                "Isto botaničko poreklo (Thymus)",
+                "U kulinarstvu se koriste kao zamena jedan za drugi",
+                "Timijan češći u mediteranskoj kuhinji, majčina dušica u čajevima kod nas"
+              ]
+            },
+            {
+              "id": "i2",
+              "type": "item",
+              "title": "Origano = Divlji mažuran",
+              "lines": [
+                "Vrlo sličan ukus, aromatičan i topao",
+                "Origano češći u italijanskoj kuhinji, mažuran u domaćim jelima"
+              ]
+            },
+            {
+              "id": "i3",
+              "type": "item",
+              "title": "Bosiljak = Ocimum basilicum",
+              "lines": [
+                "Kod nas poznat kao bosiljak, u literaturi često „basil\"",
+                "Može se zameniti suvim bosiljkom ili peršunom ako nema svežeg"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "g2",
+          "type": "group",
+          "title": "Zamene u kuvanju",
+          "children": [
+            {
+              "id": "i4",
+              "type": "item",
+              "title": "Ako nema timijana/majčine dušice",
+              "lines": [
+                "Koristi origano ili mažuran za sličnu aromu"
+              ]
+            },
+            {
+              "id": "i5",
+              "type": "item",
+              "title": "Ako nema origana",
+              "lines": [
+                "Može se koristiti majčina dušica ili bosiljak"
+              ]
+            },
+            {
+              "id": "i6",
+              "type": "item",
+              "title": "Ako nema bosiljka",
+              "lines": [
+                "Peršun daje svežinu, ali blaži ukus",
+                "Majčina dušica može dodati aromu, ali je jača"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "g3",
+          "type": "group",
+          "title": "Napomene",
+          "children": [
+            {
+              "id": "i7",
+              "type": "item",
+              "title": "Sinonimi pomažu da se lakše snalaziš u receptima",
+              "lines": []
+            },
+            {
+              "id": "i8",
+              "type": "item",
+              "title": "Uvek probaj da koristiš svež začin kad je moguće",
+              "lines": []
+            },
+            {
+              "id": "i9",
+              "type": "item",
+              "title": "Suvi začini su jači, pa ih dodaj u manjoj količini",
+              "lines": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "g11",
+      "type": "group",
+      "title": "Upotreba i funkcije",
+      "children": [
+        {
+          "id": "g5",
+          "type": "group",
+          "title": "Osnovni začini (svaka kuhinja)",
+          "children": [
+            {
+              "id": "i10",
+              "type": "item",
+              "title": "So",
+              "lines": [
+                "Osnova svakog jela, pojačava ukuse",
+                "Koristi se u svim jelima, od supa do kolača (u malim količinama)"
+              ]
+            },
+            {
+              "id": "i11",
+              "type": "item",
+              "title": "Biber (crni, beli, zeleni)",
+              "lines": [
+                "Daje pikantnost i toplinu",
+                "Koristi se u mesu, supama, sosovima, marinadama"
+              ]
+            },
+            {
+              "id": "i12",
+              "type": "item",
+              "title": "Lovor",
+              "lines": [
+                "Daje aromu varivima, supama, sosovima",
+                "Dodaje se tokom kuvanja, uklanja se pre serviranja"
+              ]
+            },
+            {
+              "id": "i13",
+              "type": "item",
+              "title": "Peršun",
+              "lines": [
+                "Svežina i blaga aroma",
+                "Koristi se u supama, salatama, sosovima, kao dekoracija"
+              ]
+            },
+            {
+              "id": "i14",
+              "type": "item",
+              "title": "Bosiljak",
+              "lines": [
+                "Slatkast, aromatičan ukus",
+                "Idealno za paradajz sosove, pizzu, paste"
+              ]
+            },
+            {
+              "id": "i15",
+              "type": "item",
+              "title": "Origano",
+              "lines": [
+                "Topao, aromatičan, malo gorak",
+                "Najčešće u italijanskoj kuhinji (pizza, paste, sosovi)"
+              ]
+            },
+            {
+              "id": "i16",
+              "type": "item",
+              "title": "Majčina dušica (timijan)",
+              "lines": [
+                "Osvežavajuća, blago gorka nota",
+                "Koristi se u supama, mesu, marinadama, varivima"
+              ]
+            },
+            {
+              "id": "i17",
+              "type": "item",
+              "title": "Ruzmarin",
+              "lines": [
+                "Jak miris, drvenasta aroma",
+                "Odlično ide uz pečenu jagnjetinu, krompir, hleb"
+              ]
+            },
+            {
+              "id": "i18",
+              "type": "item",
+              "title": "Celer (list ili seme)",
+              "lines": [
+                "Daje punoću ukusa supama i varivima",
+                "Osnova za bolonjeze, čorbe, gulaše"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "g6",
+          "type": "group",
+          "title": "Paprike i domaći začini",
+          "children": [
+            {
+              "id": "i19",
+              "type": "item",
+              "title": "Aleva paprika",
+              "lines": [
+                "Slatka ili ljuta, daje boju i aromu",
+                "Osnova za gulaše, paprikaše, variva, supe",
+                "Dodaje se na ulje da pusti boju, ali paziti da ne zagori"
+              ]
+            },
+            {
+              "id": "i20",
+              "type": "item",
+              "title": "Dimljena paprika",
+              "lines": [
+                "Intenzivna aroma dima, blago slatka",
+                "Koristi se u mesu sa roštilja, pasulju, varivima, marinadama",
+                "Daje dubinu ukusa i miris pečenja"
+              ]
+            },
+            {
+              "id": "i21",
+              "type": "item",
+              "title": "Vlašac",
+              "lines": [
+                "Blaga aroma luka, ali nežnija",
+                "Koristi se svež u salatama, krem-sosovima, jajima, sirevima",
+                "Dodaje se na kraju kuvanja da zadrži svežinu"
+              ]
+            },
+            {
+              "id": "i22",
+              "type": "item",
+              "title": "Mirođija (kopar)",
+              "lines": [
+                "Osvežavajuća, blago citrusna nota",
+                "Odlično ide uz ribu, krastavce, jogurt-sosove, supe",
+                "Često se koristi u turšiji i marinadama"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "g7",
+          "type": "group",
+          "title": "Topli začini (slana i slatka jela)",
+          "children": [
+            {
+              "id": "i23",
+              "type": "item",
+              "title": "Cimet",
+              "lines": [
+                "Slatkast, topao miris",
+                "Koristi se u kolačima, kompotima, ali i u mesu (orijentalna kuhinja)"
+              ]
+            },
+            {
+              "id": "i24",
+              "type": "item",
+              "title": "Muskatni oraščić",
+              "lines": [
+                "Topao, orašast ukus",
+                "Dodaje se u pire krompir, sosove, bešamel, kolače"
+              ]
+            },
+            {
+              "id": "i25",
+              "type": "item",
+              "title": "Klinčić",
+              "lines": [
+                "Jak, aromatičan, pomalo ljutkast",
+                "Koristi se u kuvanom vinu, kompotima, mesu, marinadama"
+              ]
+            },
+            {
+              "id": "i26",
+              "type": "item",
+              "title": "Vanila",
+              "lines": [
+                "Slatka, mirisna nota",
+                "Osnova za kolače, pudinge, kremove"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "g8",
+          "type": "group",
+          "title": "Egzotični začini",
+          "children": [
+            {
+              "id": "i27",
+              "type": "item",
+              "title": "Kurkuma",
+              "lines": [
+                "Zlatna boja, blago gorak ukus",
+                "Koristi se u curry jelima, pirinču, supama"
+              ]
+            },
+            {
+              "id": "i28",
+              "type": "item",
+              "title": "Kardamom",
+              "lines": [
+                "Slatkast, aromatičan, citrusna nota",
+                "Dodaje se u kolače, kafu, čajeve, curry"
+              ]
+            },
+            {
+              "id": "i29",
+              "type": "item",
+              "title": "Kumin",
+              "lines": [
+                "Topao, zemljani ukus",
+                "Osnova za meksičku i indijsku kuhinju, variva, meso"
+              ]
+            },
+            {
+              "id": "i30",
+              "type": "item",
+              "title": "Čili / Paprika",
+              "lines": [
+                "Ljutina i boja",
+                "Koristi se u mesu, sosovima, gulašima, marinadama"
+              ]
+            },
+            {
+              "id": "i31",
+              "type": "item",
+              "title": "Đumbir",
+              "lines": [
+                "Oštar, citrusno-ljutkast ukus",
+                "Koristi se u kolačima, čajevima, azijskim jelima"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "g9",
+          "type": "group",
+          "title": "Mešavine začina",
+          "children": [
+            {
+              "id": "i32",
+              "type": "item",
+              "title": "Kari (Curry)",
+              "lines": [
+                "Mešavina: kurkuma, korijander, kumin, đumbir, čili, ponekad cimet i kardamom",
+                "Upotreba: indijska kuhinja (piletina, povrće, sočivo, pirinač), tajlandska kuhinja (curry paste u kokosovom mleku), evropski sosovi i marinade",
+                "Dodaje se na početku kuvanja da se začini otvore na ulju"
+              ]
+            },
+            {
+              "id": "i33",
+              "type": "item",
+              "title": "Italijanska mešavina začina",
+              "lines": [
+                "Mešavina: origano, bosiljak, majčina dušica, ruzmarin, peršun",
+                "Upotreba: paste, pizze, paradajz sosovi, pečena jela",
+                "Dodaje se tokom kuvanja ili na kraju za svežinu"
+              ]
+            },
+            {
+              "id": "i34",
+              "type": "item",
+              "title": "Provansalska mešavina (Herbes de Provence)",
+              "lines": [
+                "Mešavina: majčina dušica, ruzmarin, origano, lavanda, žalfija",
+                "Upotreba: pečena piletina, riba, povrće, marinade",
+                "Daje mediteranski miris i aromu"
+              ]
+            },
+            {
+              "id": "i35",
+              "type": "item",
+              "title": "Garam Masala",
+              "lines": [
+                "Mešavina: kardamom, cimet, klinčić, kumin, korijander, muskatni oraščić",
+                "Upotreba: indijska kuhinja – dodaje se na kraju kuvanja da sačuva aromu",
+                "Topla, slatko-začinska nota"
+              ]
+            },
+            {
+              "id": "i36",
+              "type": "item",
+              "title": "Začin za roštilj (BBQ rub)",
+              "lines": [
+                "Mešavina: dimljena paprika, beli luk u prahu, crni biber, smeđi šećer, so, čili",
+                "Upotreba: meso sa roštilja, pečena rebra, piletina",
+                "Daje dimljenu, slatko-ljutkastu aromu"
+              ]
+            },
+            {
+              "id": "i37",
+              "type": "item",
+              "title": "Začin za supe i variva (domaća vegeta)",
+              "lines": [
+                "Mešavina: sušeno povrće (šargarepa, celer, peršun), so, biber, lovor, kurkuma",
+                "Upotreba: supe, čorbe, variva, pirinač",
+                "Dodaje se tokom kuvanja za osnovnu aromu"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "g10",
+          "type": "group",
+          "title": "Napomene",
+          "children": [
+            {
+              "id": "i38",
+              "type": "item",
+              "title": "Sveži začini daju blažu, prirodniju aromu",
+              "lines": []
+            },
+            {
+              "id": "i39",
+              "type": "item",
+              "title": "Suvi začini su jači, dodaju se u manjoj količini",
+              "lines": []
+            },
+            {
+              "id": "i40",
+              "type": "item",
+              "title": "Dodavanje začina zavisi od jela: neki idu na početku (lovor, kari, aleva paprika), neki na kraju (bosiljak, peršun, vlašac, mirođija)",
+              "lines": []
+            },
+            {
+              "id": "i41",
+              "type": "item",
+              "title": "Kombinacije začina stvaraju složenost ukusa – npr. origano + bosiljak + majčina dušica = italijanska osnova",
+              "lines": []
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

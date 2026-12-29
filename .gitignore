@@ -1,6 +1,7 @@
 .vs/
 node_modules/
-data/
+data/*
+!data/zacini.json
 media/
 *.log
 __pycache__/

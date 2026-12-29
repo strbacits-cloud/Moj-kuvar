@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Začini – Moj kuvar</title>
+    <!-- Brža veza ka Google-u: DNS i TLS se otvaraju unapred. -->
+    <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://accounts.google.com" crossorigin>
+    <link rel="stylesheet" href="css/style.css?v=18">
+    <link rel="stylesheet" href="css/zacini.css?v=1">
+</head>
+<body>
+
+<header>
+    <div class="header-text">
+        <h1>🌿 Začini</h1>
+        <p>Sinonimi, zamene i upotreba</p>
+    </div>
+    <div class="header-nav">
+        <a href="index.html" data-keep-gost>🍲 Recepti</a>
+        <a href="zacini.html" class="active" aria-current="page" data-keep-gost>🌿 Začini</a>
+        <button type="button" id="themeToggle" class="theme-toggle"
+                aria-label="Uključi tamnu temu" aria-pressed="false">🌙</button>
+    </div>
+</header>
+
+<main>
+
+    <section class="welcome welcome-compact">
+        <p><strong>Brzi vodič kroz začine.</strong> Klikni grupu, nađi začin i vidi šta radi i čime ga zameniti.</p>
+        <span id="zaciniSummary" class="recipe-count-summary">0 unosa</span>
+    </section>
+
+    <div class="zacini-search-row">
+        <input type="search" id="zaciniSearch"
+               placeholder="Traži začin, npr. origano, timijan, dimljena..."
+               aria-label="Pretraga začina">
+        <button type="button" id="openTree" class="mobile-tree-btn"
+                aria-controls="zaciniTreePanel" aria-expanded="false">Grupe</button>
+    </div>
+
+    <div class="zacini-layout">
+
+        <aside class="zacini-side" id="zaciniTreePanel" aria-label="Grupe začina">
+            <div class="zacini-side-head">
+                <h2>Grupe</h2>
+                <button type="button" id="addRootGroup" class="link-button owner-only">+ Nova grana</button>
+            </div>
+            <div class="zacini-tree" id="zaciniTree"></div>
+        </aside>
+
+        <section class="zacini-main" id="zaciniMain" aria-live="polite"></section>
+
+    </div>
+
+</main>
+
+<footer>
+    <p>Moj kuvar © 2026</p>
+</footer>
+
+<!-- MODAL: grupa ili unos -->
+<div class="zm-modal" id="nodeModal" hidden>
+    <div class="zm-backdrop" data-close-modal></div>
+    <div class="zm-dialog" role="dialog" aria-modal="true" aria-labelledby="nodeModalTitle">
+        <div class="zm-top">
+            <h3 id="nodeModalTitle">Grupa</h3>
+            <button type="button" class="zm-close" data-close-modal aria-label="Zatvori">✕</button>
+        </div>
+        <form id="nodeForm">
+            <label for="nodeTitleInput" id="nodeTitleLabel">Naziv *</label>
+            <input type="text" id="nodeTitleInput" required autocomplete="off">
+
+            <div id="nodeLinesField" hidden>
+                <label for="nodeLinesInput">Tekst (jedan red = jedna stavka)</label>
+                <textarea id="nodeLinesInput" rows="5"
+                          placeholder="Npr. Supama, mesu, marinadama, varivima"></textarea>
+                <p class="zm-help">Napiši svaku stavku u novi red. Red može da ostane prazan.</p>
+            </div>
+
+            <div id="nodeGroupField" hidden>
+                <label for="nodeGroupSelect">Grupa</label>
+                <select id="nodeGroupSelect"></select>
+            </div>
+
+            <div class="zm-footer">
+                <button type="button" class="zm-cancel" data-close-modal>Otkaži</button>
+                <button type="submit" id="nodeSaveBtn">Sačuvaj</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- POTVRDA BRISANJA -->
+<div class="confirm-modal" id="confirmModal" hidden>
+    <div class="confirm-backdrop"></div>
+    <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmMessage">
+        <p class="confirm-message" id="confirmMessage"></p>
+        <div class="confirm-actions">
+            <button type="button" class="confirm-cancel">Otkaži</button>
+            <button type="button" class="confirm-ok delete-recipe-button">Obriši</button>
+        </div>
+    </div>
+</div>
+
+<script src="js/db.js?v=20"></script>
+<script src="js/zacini.js?v=1"></script>
+<script>
+    // Gost link (?gost=1) prenosi se i na drugu stranicu.
+    if (new URLSearchParams(location.search).get("gost") === "1") {
+        document.querySelectorAll("a[data-keep-gost]").forEach(link => {
+            link.href = link.getAttribute("href").split("?")[0] + "?gost=1";
+        });
+    }
+</script>
+
+</body>
+</html>

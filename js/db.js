@@ -27,7 +27,7 @@ const mediaUrlCache = new Map();
 // Jedan upit daje male sličice za sve kartice, bez skidanja velikih slika.
 const mediaIndex = new Map();
 let mediaIndexPromise = null;
-let store = { meta: null, recipes: [] };
+let store = { meta: null, recipes: [], zacini: null };
 
 // ==========================================
 // GOOGLE PRIJAVA
@@ -281,7 +281,7 @@ async function openDatabase() {
 
     if (!existing) {
         dataFileId = null;
-        store = { meta: null, recipes: [] };
+        store = { meta: null, recipes: [], zacini: null };
         return store;
     }
 
@@ -299,7 +299,8 @@ async function openDatabase() {
 
     store = {
         meta: data.meta && typeof data.meta === "object" ? data.meta : null,
-        recipes: Array.isArray(data.recipes) ? data.recipes : []
+        recipes: Array.isArray(data.recipes) ? data.recipes : [],
+        zacini: normalizeZacini(data.zacini)
     };
 
     return store;
@@ -399,6 +400,82 @@ function saveMetaToStore(meta) {
 
     metaSaveQueue = metaSaveQueue.catch(() => {}).then(() => persistStore());
     return metaSaveQueue;
+}
+
+// ==========================================
+// ZAČINI (stablo grupa i unosa, nezavisno od recepata)
+// ==========================================
+// Struktura:
+// { nodes: [ { id, type: "group", title, children: [...] },
+//            { id, type: "item", title, lines: ["..."] } ] }
+
+let zaciniIdCounter = 0;
+
+function newZaciniId(prefix) {
+    zaciniIdCounter += 1;
+    return `${prefix}${Date.now().toString(36)}${zaciniIdCounter.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+}
+
+function normalizeZaciniNodes(rawNodes) {
+    if (!Array.isArray(rawNodes)) return [];
+
+    return rawNodes
+        .filter(node => node && typeof node === "object")
+        .map(node => {
+            const isGroup = node.type === "group" || Array.isArray(node.children);
+
+            if (isGroup) {
+                return {
+                    id: typeof node.id === "string" && node.id ? node.id : newZaciniId("g"),
+                    type: "group",
+                    title: String(node.title || "Bez naziva"),
+                    children: normalizeZaciniNodes(node.children)
+                };
+            }
+
+            let lines = [];
+            if (Array.isArray(node.lines)) {
+                lines = node.lines.map(line => String(line)).filter(Boolean);
+            } else if (typeof node.lines === "string" && node.lines) {
+                lines = [node.lines];
+            }
+
+            return {
+                id: typeof node.id === "string" && node.id ? node.id : newZaciniId("i"),
+                type: "item",
+                title: String(node.title || "Bez naziva"),
+                lines
+            };
+        });
+}
+
+function normalizeZacini(raw) {
+    if (!raw || typeof raw !== "object") return null;
+    return { nodes: normalizeZaciniNodes(raw.nodes) };
+}
+
+function getZacini() {
+    return store.zacini;
+}
+
+let zaciniSaveQueue = Promise.resolve();
+
+// Čuvanja idu jedno za drugim, da se ne sudare sa čuvanjem recepta.
+function saveZacini(zacini) {
+    if (GUEST_MODE) {
+        return Promise.reject(new Error("Ovaj link je samo za gledanje."));
+    }
+
+    store.zacini = normalizeZacini(zacini) || { nodes: [] };
+    zaciniSaveQueue = zaciniSaveQueue.catch(() => {}).then(() => persistStore());
+    return zaciniSaveQueue;
+}
+
+// Početni sadržaj stranice „Začini" (koristi se samo kad na Drive-u još nema začina).
+async function loadZaciniSeed() {
+    const response = await fetch("data/zacini.json", { cache: "no-store" });
+    if (!response.ok) return null;
+    return normalizeZacini(await response.json());
 }
 
 // Izmena postojećeg recepta

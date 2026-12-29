@@ -1,0 +1,701 @@
+/* ========================================
+   STRANICA „ZAČINI" (nezavisna od recepata)
+   Koristi osnovu iz style.css: boje, zaglavlje, tamna tema, inpute.
+======================================== */
+
+/* --- Tabovi u zaglavlju --- */
+
+.header-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.header-nav a {
+    color: #fff;
+    text-decoration: none;
+    font-size: 14px;
+    padding: 8px 13px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.15);
+    white-space: nowrap;
+}
+
+.header-nav a:hover {
+    background: rgba(255, 255, 255, 0.28);
+}
+
+.header-nav a.active {
+    background: #fff;
+    color: #526b4b;
+    font-weight: bold;
+}
+
+.header-nav .theme-toggle {
+    margin: 0;
+}
+
+
+/* --- Gost: sakrij sve što menja podatke --- */
+
+body.guest-mode .owner-only {
+    display: none !important;
+}
+
+
+/* --- Pretraga --- */
+
+.zacini-search-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 18px;
+}
+
+.zacini-search-row input {
+    flex: 1;
+    padding: 12px 14px;
+    font-size: 15px;
+    border-radius: 10px;
+    border: 1px solid #d9d4c7;
+    background: #fff;
+}
+
+.mobile-tree-btn {
+    display: none;
+    margin: 0;
+    padding: 10px 16px;
+    font-size: 14px;
+    white-space: nowrap;
+}
+
+
+/* --- Raspored: drvo grupa levo, sadržaj desno --- */
+
+.zacini-layout {
+    display: grid;
+    grid-template-columns: 290px minmax(0, 1fr);
+    gap: 22px;
+    align-items: start;
+}
+
+.zacini-side {
+    background: white;
+    padding: 16px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    position: sticky;
+    top: 16px;
+    max-height: calc(100vh - 32px);
+    overflow-y: auto;
+}
+
+.zacini-side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.zacini-side-head h2 {
+    margin: 0;
+    font-size: 17px;
+    color: #526b4b;
+    font-family: Georgia, "Times New Roman", Times, serif;
+}
+
+.zacini-side-head .link-button {
+    margin: 0;
+}
+
+.zacini-main {
+    background: white;
+    padding: 24px;
+    border-radius: 12px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    min-height: 220px;
+}
+
+
+/* --- Drvo grupa --- */
+
+.zt-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 2px;
+    border-radius: 7px;
+}
+
+.zt-row:hover {
+    background: #f2f5ef;
+}
+
+.zt-row.is-selected {
+    background: #eef2ea;
+}
+
+.zt-row.is-selected .zt-title {
+    color: #3f5639;
+    font-weight: bold;
+}
+
+.zt-arrow {
+    margin: 0;
+    padding: 5px 2px;
+    width: 22px;
+    flex-shrink: 0;
+    background: transparent;
+    color: #526b4b;
+    font-size: 13px;
+    line-height: 1.4;
+    border-radius: 5px;
+    text-align: center;
+    cursor: pointer;
+}
+
+.zt-arrow:hover:not(:disabled) {
+    background: #e0e8d9;
+}
+
+.zt-arrow:disabled {
+    cursor: default;
+    opacity: 1;
+    color: transparent;
+}
+
+.zt-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 5px 4px;
+    background: transparent;
+    color: #2f332c;
+    font-size: 14px;
+    line-height: 1.4;
+    text-align: left;
+    border-radius: 7px;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.zt-title:hover {
+    background: transparent;
+    color: inherit;
+}
+
+.zt-row-item .zt-title {
+    color: #6b7268;
+}
+
+.zt-count {
+    flex-shrink: 0;
+    padding: 5px 2px;
+    font-size: 12px;
+    color: #8a9086;
+}
+
+.zt-children {
+    margin-left: 10px;
+    padding-left: 8px;
+    border-left: 1px solid #e6e3da;
+    margin-top: 2px;
+    margin-bottom: 4px;
+}
+
+.zt-empty {
+    font-size: 14px;
+    color: #6b7268;
+    margin: 6px 0;
+}
+
+
+/* --- Glavni deo: putanja, naslov, dugmad --- */
+
+.zc-breadcrumb {
+    font-size: 13px;
+    color: #6f7469;
+    margin-bottom: 6px;
+}
+
+.zc-breadcrumb button {
+    margin: 0;
+    padding: 0;
+    background: transparent;
+    color: #526b4b;
+    font-size: 13px;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.zc-breadcrumb button:hover {
+    background: transparent;
+    color: #3f5639;
+}
+
+.zc-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 16px;
+}
+
+.zc-title {
+    margin: 0;
+    font-size: 24px;
+    color: #526b4b;
+    font-family: Georgia, "Times New Roman", Times, serif;
+    line-height: 1.2;
+}
+
+.zc-sub {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: #6f7469;
+}
+
+.zc-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.zc-btn {
+    margin: 0;
+    padding: 7px 12px;
+    font-size: 13px;
+    background: #eef2ea;
+    color: #3f5639;
+    border-radius: 7px;
+    white-space: nowrap;
+}
+
+.zc-btn:hover:not(:disabled) {
+    background: #dde5d6;
+    color: #2c3e27;
+}
+
+.zc-btn.is-main {
+    background: #526b4b;
+    color: #fff;
+}
+
+.zc-btn.is-main:hover:not(:disabled) {
+    background: #3f5639;
+    color: #fff;
+}
+
+.zc-btn.zc-btn-danger {
+    background: #f7e9e7;
+    color: #a64b43;
+}
+
+.zc-btn.zc-btn-danger:hover:not(:disabled) {
+    background: #efd6d3;
+    color: #84372f;
+}
+
+.zc-btn-icon {
+    margin: 0;
+    padding: 2px 7px;
+    font-size: 13px;
+    line-height: 1.3;
+    background: transparent;
+    color: #526b4b;
+    border: 1px solid transparent;
+    border-radius: 5px;
+}
+
+.zc-btn-icon:hover:not(:disabled) {
+    background: #eef2ea;
+    border-color: #cfd8c8;
+    color: #3f5639;
+}
+
+.zc-btn-icon.zc-btn-danger:hover:not(:disabled) {
+    background: #f7e9e7;
+    border-color: #e6c4bf;
+    color: #a64b43;
+}
+
+
+/* --- Kartice unosa i grupa --- */
+
+.zc-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 16px;
+}
+
+.zc-card {
+    background: #fff;
+    border: 1px solid #e7e3d8;
+    border-left: 4px solid #7b9468;
+    border-radius: 12px;
+    padding: 14px 16px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+    min-width: 0;
+}
+
+.zc-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+}
+
+.zc-card h3 {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1.3;
+    color: #2f332c;
+    font-family: Georgia, "Times New Roman", Times, serif;
+    overflow-wrap: anywhere;
+}
+
+.zc-card-tools {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+.zc-lines {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+}
+
+.zc-lines li {
+    position: relative;
+    padding-left: 14px;
+    font-size: 14px;
+    line-height: 1.45;
+    color: #444;
+    margin-bottom: 3px;
+}
+
+.zc-lines li::before {
+    content: "•";
+    position: absolute;
+    left: 0;
+    color: #7b9468;
+}
+
+/* Kartica grupe (podgrupa) */
+
+.zc-card-group {
+    background: #f4f7f1;
+    border-left-color: #526b4b;
+    padding: 0;
+    overflow: hidden;
+}
+
+.zc-card-open {
+    display: block;
+    width: 100%;
+    margin: 0;
+    padding: 14px 16px;
+    background: transparent;
+    color: inherit;
+    text-align: left;
+    border-radius: 0;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.zc-card-open:hover {
+    background: #e9efe4;
+}
+
+.zc-card-open h3 {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.zc-card-open .zc-group-arrow {
+    color: #526b4b;
+    font-size: 13px;
+    flex-shrink: 0;
+}
+
+.zc-card-meta {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: #6f7469;
+}
+
+/* Putanja kod rezultata pretrage */
+
+.zc-path {
+    margin: 0 0 8px;
+    font-size: 12px;
+    color: #6f7469;
+}
+
+.zc-result-item {
+    cursor: pointer;
+}
+
+.zc-result-item:hover {
+    border-color: #cfd8c8;
+}
+
+.zc-empty {
+    padding: 18px 4px;
+    font-size: 14px;
+    color: #6f7469;
+}
+
+.zc-empty strong {
+    display: block;
+    color: #3f5639;
+    margin-bottom: 4px;
+}
+
+
+/* --- Modal za grupu / unos --- */
+
+.zm-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 1050;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+}
+
+.zm-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.55);
+}
+
+.zm-dialog {
+    position: relative;
+    z-index: 1;
+    width: 100%;
+    max-width: 520px;
+    max-height: 88vh;
+    overflow-y: auto;
+    background: white;
+    border-radius: 14px;
+    padding: 22px;
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.3);
+}
+
+.zm-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+}
+
+.zm-top h3 {
+    margin: 0;
+    color: #526b4b;
+    font-size: 20px;
+    font-family: Georgia, "Times New Roman", Times, serif;
+}
+
+.zm-close {
+    margin: 0;
+    padding: 4px 10px;
+    font-size: 15px;
+    background: transparent;
+    color: #526b4b;
+    border-radius: 7px;
+}
+
+.zm-close:hover {
+    background: #eef2ea;
+    color: #3f5639;
+}
+
+.zm-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid #eceae3;
+}
+
+.zm-footer button {
+    margin: 0;
+}
+
+.zm-cancel {
+    background: #777;
+}
+
+.zm-cancel:hover {
+    background: #555;
+}
+
+.zm-help {
+    margin: -4px 0 0;
+    font-size: 12.5px;
+    color: #6f7469;
+}
+
+
+/* --- Telefon / uži ekran --- */
+
+@media (max-width: 800px) {
+    .zacini-layout {
+        grid-template-columns: 1fr;
+    }
+
+    .zacini-side {
+        position: static;
+        max-height: none;
+        display: none;
+    }
+
+    .zacini-side.is-open {
+        display: block;
+    }
+
+    .mobile-tree-btn {
+        display: inline-block;
+    }
+
+    .zc-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .zc-title {
+        font-size: 21px;
+    }
+}
+
+
+/* --- Tamna tema --- */
+
+html.dark .header-nav a.active {
+    background: #c9dcba;
+    color: #1f251b;
+}
+
+html.dark .zacini-side,
+html.dark .zacini-main,
+html.dark .zc-card {
+    background: #1f251b;
+    color: #e6e8e3;
+    border-color: #333b2c;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+}
+
+html.dark .zc-card-group {
+    background: #232b1e;
+}
+
+html.dark .zc-card-open:hover {
+    background: #2b3425;
+}
+
+html.dark .zc-title,
+html.dark .zacini-side-head h2,
+html.dark .zc-breadcrumb button,
+html.dark .zt-arrow,
+html.dark .zc-btn-icon,
+html.dark .zm-top h3,
+html.dark .zm-close {
+    color: #c9dcba;
+}
+
+html.dark .zc-card h3 {
+    color: #eef1e9;
+}
+
+html.dark .zc-lines li {
+    color: #dfe3d8;
+}
+
+html.dark .zc-sub,
+html.dark .zc-path,
+html.dark .zc-card-meta,
+html.dark .zc-breadcrumb,
+html.dark .zc-empty,
+html.dark .zt-empty,
+html.dark .zt-count,
+html.dark .zm-help {
+    color: #b3b9ab;
+}
+
+html.dark .zt-row:hover {
+    background: #2b3425;
+}
+
+html.dark .zt-row.is-selected {
+    background: #2f3a28;
+}
+
+html.dark .zt-row.is-selected .zt-title {
+    color: #c9dcba;
+}
+
+html.dark .zt-title,
+html.dark .zt-row-item .zt-title {
+    color: #dfe3d8;
+}
+
+html.dark .zt-arrow:hover:not(:disabled),
+html.dark .zc-btn-icon:hover:not(:disabled),
+html.dark .zm-close:hover {
+    background: #2b3425;
+}
+
+html.dark .zt-children {
+    border-color: #333b2c;
+}
+
+html.dark .zc-btn {
+    background: #2c3626;
+    color: #cfe0c2;
+}
+
+html.dark .zc-btn:hover:not(:disabled) {
+    background: #37432f;
+    color: #e6f0dc;
+}
+
+html.dark .zc-btn.is-main {
+    background: #6f8c63;
+    color: #14180f;
+}
+
+html.dark .zc-btn.is-main:hover:not(:disabled) {
+    background: #86a37a;
+    color: #14180f;
+}
+
+html.dark .zc-btn.zc-btn-danger {
+    background: #3b2623;
+    color: #f0b3ac;
+}
+
+html.dark .zc-btn.zc-btn-danger:hover:not(:disabled) {
+    background: #4a2c28;
+    color: #ffd4cf;
+}
+
+html.dark .zm-dialog {
+    background: #1f251b;
+    color: #e6e8e3;
+}
+
+html.dark .zm-footer {
+    border-color: #333b2c;
+}
+
+html.dark .zc-empty strong {
+    color: #c9dcba;
+}
