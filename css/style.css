@@ -2171,6 +2171,20 @@ html.dark .fav-filter-btn.is-active {
     color: #f0cd88;
 }
 
+html.dark .chip-option {
+    background: #262d21;
+    border-color: #3d4a35;
+    color: #dfe3d8;
+}
+
+html.dark .chip-option:hover {
+    background: #313a2a;
+}
+
+html.dark .chip-option input[type="checkbox"] {
+    accent-color: #9ccc65;
+}
+
 html.dark .category-option:hover,
 html.dark .link-button:hover,
 html.dark .favorite-star-btn:hover,
