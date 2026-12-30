@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
     <link rel="preload" href="https://accounts.google.com/gsi/client" as="script">
     <link rel="dns-prefetch" href="https://drive.google.com">
-    <link rel="stylesheet" href="css/style.css?v=22">
+    <link rel="stylesheet" href="css/style.css?v=23">
     <link rel="stylesheet" href="css/zacini.css?v=9">
 </head>
 <body>
@@ -211,9 +211,13 @@
             <fieldset>
                 <legend>Sastojci</legend>
 
-                <label for="recipeIngredientsText">
-                    Sastojci (copy-paste, jedan po redu)
-                </label>
+                <div class="ingredients-label-row">
+                    <label for="recipeIngredientsText">
+                        Sastojci (copy-paste, jedan po redu)
+                    </label>
+                    <button type="button" id="formatIngredients"
+                            class="ingredients-format-btn">Uredi sastojke</button>
+                </div>
                 <textarea id="recipeIngredientsText"
                           rows="8"
                           placeholder="800 g svinjskog filea&#10;2 glavice crnog luka&#10;3 čena belog luka&#10;so i biber po ukusu"></textarea>
@@ -313,8 +317,30 @@
     <p>Moj kuvar © 2026</p>
 </footer>
 
+<!-- PROZOR: dopuna količina za sastojke bez broja -->
+<div class="meta-modal" id="ingFormatModal" hidden>
+    <div class="meta-modal-backdrop" data-ing-cancel></div>
+    <div class="meta-modal-dialog ing-format-dialog" role="dialog" aria-modal="true"
+         aria-labelledby="ingFormatTitle">
+        <div class="meta-modal-top">
+            <h3 id="ingFormatTitle">Dopuni količine</h3>
+            <button type="button" class="ing-format-x" data-ing-cancel
+                    aria-label="Zatvori">✕</button>
+        </div>
+        <p class="ing-format-help">
+            Ovi redovi nemaju količinu. Upiši je (npr. 7 g) ili klikni
+            „Ostavi bez količine".
+        </p>
+        <div class="ing-format-list" id="ingFormatList"></div>
+        <div class="meta-modal-footer">
+            <button type="button" class="meta-cancel-btn" data-ing-cancel>Otkaži</button>
+            <button type="button" id="ingFormatApply">U redu</button>
+        </div>
+    </div>
+</div>
+
 <script src="js/db.js?v=27"></script>
-<script src="js/app.js?v=20"></script>
+<script src="js/app.js?v=21"></script>
 <script>
     // Gost link (?gost=1) prenosi se i na drugu stranicu.
     if (new URLSearchParams(location.search).get("gost") === "1") {
