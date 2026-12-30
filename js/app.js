@@ -987,12 +987,6 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
         }
 
-        // Spisak fajlova za male sličice na karticama učitava se u pozadini,
-        // da prvi prikaz recepata ne čeka Drive. Kartice same uzmu sličice
-        // čim spisak stigne.
-        ensureMediaIndex().catch(error => {
-            console.error("Spisak sličica nije učitan:", error);
-        });
     } catch (error) {
         console.error("Greška pri otvaranju baze:", error);
         showToast(error.message || "Google Drive nije dostupan.", "error");

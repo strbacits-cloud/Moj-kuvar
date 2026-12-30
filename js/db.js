@@ -60,33 +60,48 @@ function isGuestMode() {
     return GUEST_MODE;
 }
 
-// Token traje oko 1 sat. Čuvamo ga u sessionStorage, da osvežavanje
-// strane u istom tabu ne traži ponovnu prijavu.
+// Token traje oko 1 sat. Čuvamo ga u localStorage, da ni novi tab
+// ne traži ponovnu prijavu dok je token važeći.
 function saveTokenToCache() {
+    const payload = JSON.stringify({
+        token: accessToken,
+        expiresAt: tokenExpiresAt
+    });
+
     try {
-        sessionStorage.setItem(TOKEN_CACHE_KEY, JSON.stringify({
-            token: accessToken,
-            expiresAt: tokenExpiresAt
-        }));
+        localStorage.setItem(TOKEN_CACHE_KEY, payload);
     } catch (error) {
-        // sessionStorage nije dostupan: prijava će tražiti ponovo.
+        try {
+            sessionStorage.setItem(TOKEN_CACHE_KEY, payload);
+        } catch (error2) {
+            // Skladište nije dostupno: prijava će tražiti ponovo.
+        }
     }
 }
 
 function restoreTokenFromCache() {
-    try {
-        const raw = sessionStorage.getItem(TOKEN_CACHE_KEY);
-        if (!raw) return false;
+    const storages = [];
 
-        const saved = JSON.parse(raw);
-        if (!saved?.token || !saved?.expiresAt || Date.now() >= saved.expiresAt) return false;
+    try { storages.push(localStorage); } catch (error) { /* nema */ }
+    try { storages.push(sessionStorage); } catch (error) { /* nema */ }
 
-        accessToken = saved.token;
-        tokenExpiresAt = saved.expiresAt;
-        return true;
-    } catch (error) {
-        return false;
+    for (const storage of storages) {
+        try {
+            const raw = storage.getItem(TOKEN_CACHE_KEY);
+            if (!raw) continue;
+
+            const saved = JSON.parse(raw);
+            if (!saved?.token || !saved?.expiresAt || Date.now() >= saved.expiresAt) continue;
+
+            accessToken = saved.token;
+            tokenExpiresAt = saved.expiresAt;
+            return true;
+        } catch (error) {
+            // Neispravan zapis: probaj sledeće skladište.
+        }
     }
+
+    return false;
 }
 
 function hasValidToken() {
@@ -211,11 +226,11 @@ async function driveFetch(url, options = {}) {
     return response;
 }
 
-async function findDriveFile(query) {
+async function findDriveFiles(query, fields = "files(id,name,modifiedTime)") {
     const params = new URLSearchParams({
         q: query,
         spaces: "drive",
-        fields: "files(id,name,modifiedTime)",
+        fields,
         pageSize: "10",
         // Najnoviji fajl prvi: ako postoji stara kopija, koristi se nova.
         orderBy: "modifiedTime desc"
@@ -228,7 +243,11 @@ async function findDriveFile(query) {
     }
 
     const data = await response.json();
-    return data.files?.[0] || null;
+    return data.files || [];
+}
+
+async function findDriveFile(query) {
+    return (await findDriveFiles(query))[0] || null;
 }
 
 let folderIdPromise = null;
@@ -286,14 +305,104 @@ function multipartBody(metadata, file) {
 // PODACI
 // ==========================================
 
+// ID fajla kuvar.json pamtimo u pregledaču. Posle prvog otvaranja
+// podaci se čitaju jednim krugom, bez traženja foldera i fajla.
+const DATA_FILE_CACHE_KEY = GUEST_MODE ? "mojKuvarDataFileGost_v1" : "mojKuvarDataFile_v1";
+
+function cachedDataFileId() {
+    try {
+        return localStorage.getItem(DATA_FILE_CACHE_KEY) || "";
+    } catch (error) {
+        return "";
+    }
+}
+
+function rememberDataFileId() {
+    if (!dataFileId) return;
+    try {
+        localStorage.setItem(DATA_FILE_CACHE_KEY, dataFileId);
+    } catch (error) {
+        // Skladište nije dostupno: sledeći put traži fajl ponovo.
+    }
+}
+
+function forgetDataFileId() {
+    try {
+        localStorage.removeItem(DATA_FILE_CACHE_KEY);
+    } catch (error) {
+        // Ništa.
+    }
+}
+
+function applyStoreData(data) {
+    store = {
+        meta: data.meta && typeof data.meta === "object" ? data.meta : null,
+        recipes: Array.isArray(data.recipes) ? data.recipes : [],
+        zacini: normalizeZacini(data.zacini),
+        saveti: normalizeZacini(data.saveti)
+    };
+    return store;
+}
+
+// Čita kuvar.json po zapamćenom ID-ju: opis fajla (vreme izmene, folder)
+// i sadržaj idu uporedo. Ako nešto ne valja, vraća false i traži se ponovo.
+async function loadCachedDataFile(id) {
+    try {
+        const [metaResponse, contentResponse] = await Promise.all([
+            driveFetch(`${DRIVE_FILES_API}/${id}?fields=id,name,modifiedTime,trashed,parents`),
+            driveFetch(`${DRIVE_FILES_API}/${id}?alt=media`)
+        ]);
+
+        if (!metaResponse.ok || !contentResponse.ok) return false;
+
+        const meta = await metaResponse.json();
+        if (!meta || meta.trashed || meta.name !== DRIVE_DATA_NAME) return false;
+
+        const parent = Array.isArray(meta.parents) ? meta.parents[0] : "";
+        if (!parent) return false;
+
+        const text = await contentResponse.text();
+        const data = text ? JSON.parse(text) : null;
+        if (!data || typeof data !== "object") return false;
+
+        folderId = parent;
+        dataFileId = id;
+        dataFileModifiedTime = meta.modifiedTime || null;
+        applyStoreData(data);
+        return true;
+    } catch (error) {
+        return false;
+    }
+}
+
 async function openDatabase() {
-    const folder = await ensureFolder();
-    const existing = await findDriveFile(
-        `name = '${DRIVE_DATA_NAME}' and '${folder}' in parents and trashed = false`
-    );
+    const cachedId = cachedDataFileId();
+
+    if (cachedId) {
+        if (await loadCachedDataFile(cachedId)) return store;
+        forgetDataFileId();
+    }
+
+    // Folder i fajl kuvar.json tražimo uporedo: jedan krug manje ka Drive-u.
+    const folderPromise = ensureFolder();
+    const namedPromise = findDriveFiles(
+        `name = '${DRIVE_DATA_NAME}' and trashed = false`,
+        "files(id,name,modifiedTime,parents)"
+    ).catch(() => []);
+
+    const folder = await folderPromise;
+    const named = await namedPromise;
+    let existing = named.find(file => Array.isArray(file.parents) && file.parents.includes(folder)) || null;
+
+    if (!existing) {
+        existing = await findDriveFile(
+            `name = '${DRIVE_DATA_NAME}' and '${folder}' in parents and trashed = false`
+        );
+    }
 
     if (!existing) {
         dataFileId = null;
+        forgetDataFileId();
         store = { meta: null, recipes: [], zacini: null, saveti: null };
         return store;
     }
@@ -310,14 +419,8 @@ async function openDatabase() {
     const text = await response.text();
     const data = text ? JSON.parse(text) : {};
 
-    store = {
-        meta: data.meta && typeof data.meta === "object" ? data.meta : null,
-        recipes: Array.isArray(data.recipes) ? data.recipes : [],
-        zacini: normalizeZacini(data.zacini),
-        saveti: normalizeZacini(data.saveti)
-    };
-
-    return store;
+    rememberDataFileId();
+    return applyStoreData(data);
 }
 
 async function persistStore() {
@@ -341,6 +444,7 @@ async function persistStore() {
         const created = await response.json();
         dataFileId = created.id;
         dataFileModifiedTime = created.modifiedTime || null;
+        rememberDataFileId();
         return;
     }
 
