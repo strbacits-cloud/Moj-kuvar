@@ -85,8 +85,8 @@ body.guest-mode .owner-only {
     border-radius: 12px;
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
     position: sticky;
-    top: 16px;
-    max-height: calc(100vh - 32px);
+    top: calc(var(--header-h, 0px) + 16px);
+    max-height: calc(100vh - var(--header-h, 0px) - 32px);
     overflow-y: auto;
 }
 

@@ -793,7 +793,7 @@ input[type="file"] {
     padding: 18px 20px;
     border-radius: 12px;
     position: sticky;
-    top: 16px;
+    top: calc(var(--header-h, 0px) + 16px);
 }
 
 .details-ingredients-col h3 {
@@ -1488,7 +1488,7 @@ header h1 {
 
     .recipes-toolbar {
         position: sticky;
-        top: 0;
+        top: var(--header-h, 0px);
         z-index: 30;
         background: white;
         padding: 10px 0;
@@ -2207,20 +2207,23 @@ html.dark footer {
 /* ========================================
    ZAGLAVLJE ZALEPLJENO NA VRHU (samo računar i tablet)
    Na telefonu (600 px i manje) ostaje kako je.
+   --header-h je visina zaglavlja; koristi se da zalepljeni
+   elementi (meni grupa, sastojci, filteri) ne uđu pod njega.
 ======================================== */
 
-@media (min-width: 821px) {
-    header {
-        position: sticky;
-        top: 0;
-        z-index: 500;
-    }
+:root {
+    --header-h: 0px;
 }
 
-@media (min-width: 601px) and (max-width: 820px) {
+@media (min-width: 601px) {
+    :root {
+        --header-h: 116px;
+    }
+
     header {
         position: sticky;
         top: 0;
         z-index: 500;
+        min-height: 115px;
     }
 }
