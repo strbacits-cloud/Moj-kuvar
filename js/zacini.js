@@ -46,6 +46,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     const tagsBar = document.getElementById("zaciniTagsBar");
     const tagsList = document.getElementById("zaciniTagsList");
     const editTagsBtn = document.getElementById("editTagsBtn");
+    const reorderTreeBtn = document.getElementById("reorderTreeBtn");
     const tagsModal = document.getElementById("tagsModal");
     const tagsModalList = document.getElementById("tagsModalList");
     const tagsForm = document.getElementById("tagsForm");
@@ -145,6 +146,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     let searchQuery = "";
     // Aktivna oznaka (filter); null znači da filter nije uključen.
     let activeTag = null;
+    // Režim uređivanja redosleda u drvetu (gore/dole).
+    let reorderMode = false;
     // Koje su grupe otvorene u drvetu (prikazuju podgrupe i unose).
     const expandedGroups = new Set();
 
@@ -316,6 +319,33 @@ document.addEventListener("DOMContentLoaded", async () => {
             row.appendChild(titleBtn);
         }
 
+        if (reorderMode && !guestMode) {
+            const siblings = parent ? parent.children : tree.nodes;
+            const index = siblings.indexOf(node);
+            const sortGroup = el("div", "zt-sort");
+            const upBtn = el("button", "zt-move-btn", "▲");
+            upBtn.type = "button";
+            upBtn.title = `Pomeri ${node.title} gore`;
+            upBtn.setAttribute("aria-label", `Pomeri ${node.title} gore`);
+            upBtn.disabled = index === 0;
+            upBtn.addEventListener("click", event => {
+                event.stopPropagation();
+                moveNode(node, parent, -1);
+            });
+            const downBtn = el("button", "zt-move-btn", "▼");
+            downBtn.type = "button";
+            downBtn.title = `Pomeri ${node.title} dole`;
+            downBtn.setAttribute("aria-label", `Pomeri ${node.title} dole`);
+            downBtn.disabled = index === siblings.length - 1;
+            downBtn.addEventListener("click", event => {
+                event.stopPropagation();
+                moveNode(node, parent, 1);
+            });
+            sortGroup.appendChild(upBtn);
+            sortGroup.appendChild(downBtn);
+            row.appendChild(sortGroup);
+        }
+
         branch.appendChild(row);
 
         if (node.type === "group" && expandedGroups.has(node.id) && node.children.length) {
@@ -325,6 +355,17 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
 
         return branch;
+    }
+
+    // Pomera čvor (grupu, podgrupu ili unos) gore/dole među braćom.
+    async function moveNode(node, parent, delta) {
+        const siblings = parent ? parent.children : tree.nodes;
+        const index = siblings.indexOf(node);
+        const target = index + delta;
+        if (index < 0 || target < 0 || target >= siblings.length) return;
+        [siblings[index], siblings[target]] = [siblings[target], siblings[index]];
+        renderAll();
+        await persistTree();
     }
 
     function toggleExpanded(id) {
@@ -1193,6 +1234,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     editTagsBtn?.addEventListener("click", openTagsModal);
+
+    reorderTreeBtn?.addEventListener("click", () => {
+        reorderMode = !reorderMode;
+        reorderTreeBtn.setAttribute("aria-pressed", String(reorderMode));
+        reorderTreeBtn.classList.toggle("is-active", reorderMode);
+        reorderTreeBtn.textContent = reorderMode ? "✓ Završi redosled" : "↕ Uredi redosled";
+        renderTree();
+    });
     tagsModal.querySelectorAll("[data-close-tags]").forEach(btn => {
         btn.addEventListener("click", closeTagsModal);
     });

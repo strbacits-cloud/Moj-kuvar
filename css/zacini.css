@@ -188,6 +188,49 @@ body.guest-mode .owner-only {
     color: #6b7268;
 }
 
+.zacini-side-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.zacini-side-actions .link-button.is-active {
+    color: #b23a2b;
+    font-weight: bold;
+}
+
+.zt-sort {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex-shrink: 0;
+    padding-top: 3px;
+}
+
+.zt-move-btn {
+    margin: 0;
+    padding: 1px 6px;
+    font-size: 10px;
+    line-height: 1.1;
+    background: #e6ebe2;
+    color: #3f5639;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.zt-move-btn:hover:not(:disabled) {
+    background: #d3dccb;
+    color: #2c3e27;
+}
+
+.zt-move-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+}
+
 .zt-count {
     flex-shrink: 0;
     padding: 5px 2px;
@@ -1157,6 +1200,20 @@ html.dark .zm-swatch {
 html.dark .zm-swatch.is-active {
     border-color: #9ccc65;
     box-shadow: 0 0 0 2px #232b1e, 0 0 0 4px #9ccc65;
+}
+
+html.dark .zt-move-btn {
+    background: #2f3a28;
+    color: #c9dcba;
+}
+
+html.dark .zt-move-btn:hover:not(:disabled) {
+    background: #3a4732;
+    color: #e6f0dc;
+}
+
+html.dark .zacini-side-actions .link-button.is-active {
+    color: #ff9b8a;
 }
 
 html.dark .zm-tag-move-btn {
