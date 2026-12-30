@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://accounts.google.com" crossorigin>
     <link rel="preload" href="https://accounts.google.com/gsi/client" as="script">
     <link rel="stylesheet" href="css/style.css?v=22">
-    <link rel="stylesheet" href="css/zacini.css?v=8">
+    <link rel="stylesheet" href="css/zacini.css?v=9">
 </head>
 <body>
 
@@ -21,6 +21,7 @@
     <div class="header-nav">
         <a href="index.html" data-keep-gost>🍲 Recepti</a>
         <a href="zacini.html" class="active" aria-current="page" data-keep-gost>🌿 Začini</a>
+        <a href="saveti.html" data-keep-gost>💡 Saveti</a>
         <button type="button" id="themeToggle" class="theme-toggle"
                 aria-label="Uključi tamnu temu" aria-pressed="false">🌙</button>
     </div>
@@ -173,8 +174,8 @@
     </div>
 </div>
 
-<script src="js/db.js?v=25"></script>
-<script src="js/zacini.js?v=8"></script>
+<script src="js/db.js?v=26"></script>
+<script src="js/zacini.js?v=9"></script>
 <script>
     // Gost link (?gost=1) prenosi se i na drugu stranicu.
     if (new URLSearchParams(location.search).get("gost") === "1") {

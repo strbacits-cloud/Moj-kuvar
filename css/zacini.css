@@ -1229,3 +1229,21 @@ html.dark .zm-tag-move-btn:hover:not(:disabled) {
 html.dark .zm-tag-list .zm-tag-empty {
     color: #b3b9ab;
 }
+
+/* --- Telefon: tri taba u zaglavlju stanu u red --- */
+
+@media (max-width: 600px) {
+    header {
+        flex-wrap: wrap;
+    }
+
+    .header-nav {
+        flex-wrap: wrap;
+        gap: 6px;
+    }
+
+    .header-nav a {
+        font-size: 13px;
+        padding: 7px 10px;
+    }
+}

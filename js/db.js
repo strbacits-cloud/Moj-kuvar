@@ -27,7 +27,7 @@ const mediaUrlCache = new Map();
 // Jedan upit daje male sličice za sve kartice, bez skidanja velikih slika.
 const mediaIndex = new Map();
 let mediaIndexPromise = null;
-let store = { meta: null, recipes: [], zacini: null };
+let store = { meta: null, recipes: [], zacini: null, saveti: null };
 
 // ==========================================
 // GOOGLE PRIJAVA
@@ -294,7 +294,7 @@ async function openDatabase() {
 
     if (!existing) {
         dataFileId = null;
-        store = { meta: null, recipes: [], zacini: null };
+        store = { meta: null, recipes: [], zacini: null, saveti: null };
         return store;
     }
 
@@ -313,7 +313,8 @@ async function openDatabase() {
     store = {
         meta: data.meta && typeof data.meta === "object" ? data.meta : null,
         recipes: Array.isArray(data.recipes) ? data.recipes : [],
-        zacini: normalizeZacini(data.zacini)
+        zacini: normalizeZacini(data.zacini),
+        saveti: normalizeZacini(data.saveti)
     };
 
     return store;
@@ -503,9 +504,13 @@ function getZacini() {
     return store.zacini;
 }
 
-let zaciniSaveQueue = Promise.resolve();
+function getSaveti() {
+    return store.saveti;
+}
 
-// Svi ID-jevi slika u stablu začina.
+const treeSaveQueues = { zacini: Promise.resolve(), saveti: Promise.resolve() };
+
+// Svi ID-jevi slika u stablu (začini ili saveti).
 function zaciniImageIds(nodes) {
     const ids = new Set();
     if (!Array.isArray(nodes)) return ids;
@@ -536,27 +541,44 @@ async function trashUnusedZaciniImages(beforeTree, afterTree) {
     }
 }
 
-// Čuvanja idu jedno za drugim, da se ne sudare sa čuvanjem recepta.
-function saveZacini(zacini) {
+// Čuvanja idu jedno za drugo, da se ne sudare sa čuvanjem recepta.
+// Isto važi za začine i za savete (svaki ima svoj red).
+function saveTreeData(key, value) {
     if (GUEST_MODE) {
         return Promise.reject(new Error("Ovaj link je samo za gledanje."));
     }
 
-    const previous = store.zacini;
-    const next = normalizeZacini(zacini) || { nodes: [] };
-    store.zacini = next;
-    zaciniSaveQueue = zaciniSaveQueue.catch(() => {}).then(async () => {
+    const previous = store[key];
+    const next = normalizeZacini(value) || { nodes: [] };
+    store[key] = next;
+    treeSaveQueues[key] = treeSaveQueues[key].catch(() => {}).then(async () => {
         await persistStore();
         await trashUnusedZaciniImages(previous, next);
     });
-    return zaciniSaveQueue;
+    return treeSaveQueues[key];
 }
 
-// Početni sadržaj stranice „Začini" (koristi se samo kad na Drive-u još nema začina).
-async function loadZaciniSeed() {
-    const response = await fetch("data/zacini.json", { cache: "no-store" });
+function saveZacini(zacini) {
+    return saveTreeData("zacini", zacini);
+}
+
+function saveSaveti(saveti) {
+    return saveTreeData("saveti", saveti);
+}
+
+// Početni sadržaj neke strane (koristi se samo kad na Drive-u još nema podataka).
+async function loadTreeSeed(url) {
+    const response = await fetch(url, { cache: "no-store" });
     if (!response.ok) return null;
     return normalizeZacini(await response.json());
+}
+
+function loadZaciniSeed() {
+    return loadTreeSeed("data/zacini.json");
+}
+
+function loadSavetiSeed() {
+    return loadTreeSeed("data/saveti.json");
 }
 
 // Izmena postojećeg recepta
@@ -865,6 +887,11 @@ async function getUnusedMediaFiles() {
 
     store.recipes.forEach(recipe => {
         mediaIdsOfRecipe(recipe).forEach(id => usedIds.add(id));
+    });
+
+    // Slike začina i saveta su takođe u upotrebi.
+    [store.zacini, store.saveti].forEach(tree => {
+        zaciniImageIds(tree?.nodes).forEach(id => usedIds.add(id));
     });
 
     const files = await listFolderMediaFiles();

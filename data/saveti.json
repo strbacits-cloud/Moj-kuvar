@@ -1,0 +1,99 @@
+{
+  "nodes": [
+    {
+      "id": "sg1",
+      "type": "group",
+      "title": "Kuvanje",
+      "children": [
+        {
+          "id": "sg2",
+          "type": "group",
+          "title": "Testenina",
+          "children": [
+            {
+              "id": "si1",
+              "type": "item",
+              "title": "So u vodu za testeninu",
+              "lines": [
+                "Vodu posoli tek kad proključa",
+                "Dovoljno je oko 10 g soli na litar vode",
+                "Vodu ne podmazuj uljem, testenina se bolje lepi za sos"
+              ],
+              "tags": ["testenina"]
+            },
+            {
+              "id": "si2",
+              "type": "item",
+              "title": "Voda od testenine je dragocena",
+              "lines": [
+                "Sačuvaj šolju vode u kojoj se kuvala testenina",
+                "Dodaj je u sos da se zgusne i poveže sa testeninom",
+                "Skrob iz vode pomaže da se sos zalepi za testeninu"
+              ],
+              "tags": ["testenina"]
+            }
+          ]
+        },
+        {
+          "id": "sg3",
+          "type": "group",
+          "title": "Meso",
+          "children": [
+            {
+              "id": "si3",
+              "type": "item",
+              "title": "Meso se odmara pre rezanja",
+              "lines": [
+                "Iz pećnice ili sa tiganja ostavi meso 5 do 10 minuta",
+                "Sok ostane unutra i meso bude sočnije",
+                "Reži tek posle odmora"
+              ],
+              "tags": ["meso"]
+            },
+            {
+              "id": "si4",
+              "type": "item",
+              "title": "Tiganj se dobro zagreje",
+              "lines": [
+                "Zagrej tiganj pre nego što staviš meso",
+                "Meso treba da čujno cvrči",
+                "Ne stavljaj previše mesa odjednom, inače se kuva u pari"
+              ],
+              "tags": ["meso"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sg4",
+      "type": "group",
+      "title": "Kuhinja",
+      "children": [
+        {
+          "id": "si5",
+          "type": "item",
+          "title": "Oštrim nož",
+          "lines": [
+            "Tup nož gnječi hranu i lakše klizne",
+            "Nož oštri malo i često, na oštrom brusu",
+            "Oštre noževe drži van domašaja dece"
+          ],
+          "tags": ["oprema"]
+        },
+        {
+          "id": "si6",
+          "type": "item",
+          "title": "Merna kašika za so",
+          "lines": [
+            "Probaj jelo pre nego što dodaš još soli",
+            "So dodavaj postepeno, malo po malo",
+            "Kisela jela (limun, sirće) smanjuju osećaj slanog"
+          ],
+          "tags": ["oprema"]
+        }
+      ]
+    }
+  ],
+  "tags": ["testenina", "meso", "oprema"]
+}

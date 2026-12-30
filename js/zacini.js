@@ -1,8 +1,16 @@
-// Stranica „Začini": stablo grupa i podgrupa sa unosima.
+// Stranica „Začini" i „Saveti": stablo grupa i podgrupa sa unosima.
+// Ista forma za obe strane; razlika je samo odakle se čitaju i gde se čuvaju podaci.
 // Nezavisna je od recepata: svoja pretraga, svoje grupe, svoj prikaz.
-// Podaci stoje u kuvar.json na Google Drive-u (polje „zacini").
+// Podaci stoje u kuvar.json na Google Drive-u (polja „zacini" i „saveti").
 // Gost (?gost=1) samo gleda; vlasnik pravi i menja grupe i unose.
 // Levo se klikne grupa ili unos; desno je uvek samo jedna kartica.
+
+// window.TREE_KIND = "saveti" za stranu Saveti; inače je „zacini".
+const TREE_KIND = window.TREE_KIND === "saveti" ? "saveti" : "zacini";
+const TREE_ROOT_LABEL = TREE_KIND === "saveti" ? "Saveti" : "Začini";
+const readTree = TREE_KIND === "saveti" ? getSaveti : getZacini;
+const writeTree = TREE_KIND === "saveti" ? saveSaveti : saveZacini;
+const readTreeSeed = TREE_KIND === "saveti" ? loadSavetiSeed : loadZaciniSeed;
 
 document.addEventListener("DOMContentLoaded", async () => {
 
@@ -251,10 +259,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     async function persistTree() {
         try {
-            await saveZacini(tree);
+            await writeTree(tree);
             return true;
         } catch (error) {
-            console.error("Čuvanje začina nije uspelo:", error);
+            console.error("Čuvanje nije uspelo:", error);
             showToast(error.message || "Čuvanje nije uspelo.", "error");
             return false;
         }
@@ -410,7 +418,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     function buildBreadcrumb(found) {
         const breadcrumb = el("div", "zc-breadcrumb");
 
-        const rootBtn = el("button", null, "Začini");
+        const rootBtn = el("button", null, TREE_ROOT_LABEL);
         rootBtn.type = "button";
         rootBtn.addEventListener("click", () => {
             const firstGroup = tree.nodes.find(n => n.type === "group");
@@ -612,7 +620,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         const grid = el("div", "zc-grid");
         matches.forEach(({ node, trail }) => {
-            const pathText = ["Začini", ...trail.map(group => group.title)].join(" › ");
+            const pathText = [TREE_ROOT_LABEL, ...trail.map(group => group.title)].join(" › ");
 
             if (node.type === "group") {
                 const card = el("article", "zc-card zc-card-group");
@@ -703,14 +711,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         mainEl.appendChild(head);
 
         if (!matches.length) {
-            mainEl.appendChild(el("p", "zc-empty", "Nema začina sa ovom oznakom. Otvori začin i štikliraj oznaku."));
+            mainEl.appendChild(el("p", "zc-empty", "Nema stavki sa ovom oznakom. Otvori stavku i štikliraj oznaku."));
             return;
         }
 
         const grid = el("div", "zc-grid");
         matches.forEach(({ node, trail }) => {
             const card = el("article", "zc-card zc-result-item");
-            card.appendChild(el("p", "zc-path", ["Začini", ...trail.map(group => group.title)].join(" › ")));
+            card.appendChild(el("p", "zc-path", [TREE_ROOT_LABEL, ...trail.map(group => group.title)].join(" › ")));
             card.appendChild(el("h3", null, node.title));
             if (node.lines.length) {
                 const list = el("ul", "zc-lines");
@@ -748,7 +756,7 @@ document.addEventListener("DOMContentLoaded", async () => {
             li.appendChild(sortGroup);
             li.appendChild(label);
             li.appendChild(makeButton("Obriši", `Obriši oznaku ${tag}`, "zc-btn zc-btn-danger", async () => {
-                const ok = await showConfirm(`Obrisati oznaku „${tag}"? Skinuti će se i sa svih začina.`, "Obriši oznaku");
+                const ok = await showConfirm(`Obrisati oznaku „${tag}"? Skinuti će se i sa svih stavki.`, "Obriši oznaku");
                 if (ok) removeTag(tag);
             }));
             tagsModalList.appendChild(li);
@@ -1260,25 +1268,25 @@ document.addEventListener("DOMContentLoaded", async () => {
         return;
     }
 
-    const saved = getZacini();
+    const saved = readTree();
 
     if (saved) {
         tree = saved;
         if (!Array.isArray(tree.tags)) tree.tags = [];
     } else {
-        // Prvi put: početni sadržaj iz data/zacini.json.
+        // Prvi put: početni sadržaj iz data/zacini.json ili data/saveti.json.
         try {
-            const seed = await loadZaciniSeed();
+            const seed = await readTreeSeed();
             if (seed) tree = seed;
         } catch (error) {
-            console.error("Početni sadržaj začina nije učitan:", error);
+            console.error("Početni sadržaj nije učitan:", error);
         }
 
         if (tree.nodes.length && !guestMode) {
             try {
-                await saveZacini(tree);
+                await writeTree(tree);
             } catch (error) {
-                console.error("Početni začini nisu poslati na Drive:", error);
+                console.error("Početni sadržaj nije poslat na Drive:", error);
                 showToast("Početni sadržaj nije poslat na Drive.", "error");
             }
         }

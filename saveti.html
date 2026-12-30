@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Saveti – Moj kuvar</title>
+    <!-- Brža veza ka Google-u: DNS i TLS se otvaraju unapred. -->
+    <link rel="preconnect" href="https://www.googleapis.com" crossorigin>
+    <link rel="preconnect" href="https://accounts.google.com" crossorigin>
+    <link rel="preload" href="https://accounts.google.com/gsi/client" as="script">
+    <link rel="stylesheet" href="css/style.css?v=22">
+    <link rel="stylesheet" href="css/zacini.css?v=9">
+</head>
+<body>
+
+<header>
+    <div class="header-text">
+        <h1>💡 Saveti</h1>
+        <p>Kratki saveti i trikovi za kuvanje</p>
+    </div>
+    <div class="header-nav">
+        <a href="index.html" data-keep-gost>🍲 Recepti</a>
+        <a href="zacini.html" data-keep-gost>🌿 Začini</a>
+        <a href="saveti.html" class="active" aria-current="page" data-keep-gost>💡 Saveti</a>
+        <button type="button" id="themeToggle" class="theme-toggle"
+                aria-label="Uključi tamnu temu" aria-pressed="false">🌙</button>
+    </div>
+</header>
+
+<main>
+
+    <section class="welcome welcome-compact">
+        <p><strong>Kratki saveti za kuvanje.</strong> Klikni grupu, nađi savet i vidi kako da ti pomogne.</p>
+        <span id="zaciniSummary" class="recipe-count-summary">0 unosa</span>
+    </section>
+
+    <div class="zacini-search-row">
+        <input type="search" id="zaciniSearch"
+               placeholder="Traži savet, npr. testenina, meso, rerna..."
+               aria-label="Pretraga saveta">
+        <button type="button" id="openTree" class="mobile-tree-btn"
+                aria-controls="zaciniTreePanel" aria-expanded="false">Grupe</button>
+    </div>
+
+    <div class="zacini-tags" id="zaciniTagsBar" hidden>
+        <div class="zacini-tags-list" id="zaciniTagsList"></div>
+        <button type="button" id="editTagsBtn" class="link-button owner-only">Uredi oznake</button>
+    </div>
+
+    <div class="zacini-layout">
+
+        <aside class="zacini-side" id="zaciniTreePanel" aria-label="Grupe saveta">
+            <div class="zacini-side-head">
+                <h2>Grupe</h2>
+                <div class="zacini-side-actions">
+                    <button type="button" id="addRootGroup" class="link-button owner-only">+ Nova grana</button>
+                    <button type="button" id="reorderTreeBtn" class="link-button owner-only" aria-pressed="false">↕ Uredi redosled</button>
+                </div>
+            </div>
+            <div class="zacini-tree" id="zaciniTree"></div>
+        </aside>
+
+        <section class="zacini-main" id="zaciniMain" aria-live="polite"></section>
+
+    </div>
+
+</main>
+
+<footer>
+    <p>Moj kuvar © 2026</p>
+</footer>
+
+<!-- MODAL: grupa ili unos -->
+<div class="zm-modal" id="nodeModal" hidden>
+    <div class="zm-backdrop" data-close-modal></div>
+    <div class="zm-dialog" role="dialog" aria-modal="true" aria-labelledby="nodeModalTitle">
+        <div class="zm-top">
+            <h3 id="nodeModalTitle">Grupa</h3>
+            <button type="button" class="zm-close" data-close-modal aria-label="Zatvori">✕</button>
+        </div>
+        <form id="nodeForm">
+            <label for="nodeTitleInput" id="nodeTitleLabel">Naziv *</label>
+            <input type="text" id="nodeTitleInput" required autocomplete="off">
+
+            <div id="nodeLinesField" hidden>
+                <label for="nodeLinesInput">Tekst (jedan red = jedna stavka)</label>
+                <textarea id="nodeLinesInput" rows="5"
+                          placeholder="Npr. Prvo prokuvaj vodu, pa dodaj so"></textarea>
+                <p class="zm-help">Napiši svaku stavku u novi red. Red može da ostane prazan.</p>
+            </div>
+
+            <div id="nodeGroupField" hidden>
+                <label for="nodeGroupSelect">Grupa</label>
+                <select id="nodeGroupSelect"></select>
+            </div>
+
+            <div id="nodeImageField" hidden>
+                <label for="nodeImageInput">Slika grupe</label>
+                <div class="zm-image-box">
+                    <img id="nodeImagePreview" alt="Slika grupe" hidden>
+                    <p id="nodeImageEmpty" class="zm-help">Nema slike.</p>
+                </div>
+                <input type="file" id="nodeImageInput" accept="image/*">
+                <button type="button" id="nodeImageRemove" class="zc-btn" hidden>Ukloni sliku</button>
+                <p class="zm-help">Slika se šalje na Google Drive kada je izabereš.</p>
+
+                <div id="nodeImageLook" class="zm-look" hidden>
+                    <span class="zm-look-label">Boja teksta</span>
+                    <div class="zm-swatches" id="nodeColorSwatches" role="group" aria-label="Osnovne boje teksta">
+                        <button type="button" class="zm-swatch" data-color="#ffffff" style="background:#ffffff" title="Bela" aria-label="Bela"></button>
+                        <button type="button" class="zm-swatch" data-color="#000000" style="background:#000000" title="Crna" aria-label="Crna"></button>
+                        <button type="button" class="zm-swatch" data-color="#ffe600" style="background:#ffe600" title="Žuta" aria-label="Žuta"></button>
+                        <button type="button" class="zm-swatch" data-color="#ff8f00" style="background:#ff8f00" title="Narandžasta" aria-label="Narandžasta"></button>
+                        <button type="button" class="zm-swatch" data-color="#e53935" style="background:#e53935" title="Crvena" aria-label="Crvena"></button>
+                        <button type="button" class="zm-swatch" data-color="#43a047" style="background:#43a047" title="Zelena" aria-label="Zelena"></button>
+                        <button type="button" class="zm-swatch" data-color="#1e88e5" style="background:#1e88e5" title="Plava" aria-label="Plava"></button>
+                        <button type="button" class="zm-swatch" data-color="#795548" style="background:#795548" title="Braon" aria-label="Braon"></button>
+                        <button type="button" id="nodeColorCustomBtn" class="zc-btn zm-spectrum-btn">Spektar boja</button>
+                    </div>
+                    <input type="color" id="nodeTextColor" value="#ffffff" hidden>
+                    <div class="zm-look-row">
+                        <span class="zm-help">Prekrivka preko slike: <strong id="nodeOverlayValue">45%</strong></span>
+                    </div>
+                    <label for="nodeOverlay">Jačina prekrivke</label>
+                    <input type="range" id="nodeOverlay" min="0" max="80" step="5" value="45">
+                </div>
+            </div>
+
+            <div id="nodeTagsField" hidden>
+                <label>Oznake</label>
+                <div id="nodeTagsList" class="zm-tags"></div>
+                <p class="zm-help">Štikliraj oznake koje odgovaraju savetu. Nove oznake dodaj preko „Uredi oznake“.</p>
+            </div>
+
+            <div class="zm-footer">
+                <button type="button" id="nodeDeleteBtn" class="zc-btn zc-btn-danger" hidden>Obriši</button>
+                <button type="button" class="zm-cancel" data-close-modal>Otkaži</button>
+                <button type="submit" id="nodeSaveBtn">Sačuvaj</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- MODAL: oznake -->
+<div class="zm-modal" id="tagsModal" hidden>
+    <div class="zm-backdrop" data-close-tags></div>
+    <div class="zm-dialog" role="dialog" aria-modal="true" aria-labelledby="tagsModalTitle">
+        <div class="zm-top">
+            <h3 id="tagsModalTitle">Oznake</h3>
+            <button type="button" class="zm-close" data-close-tags aria-label="Zatvori">✕</button>
+        </div>
+        <p class="zm-help zm-tags-intro">Oznake služe kao filter na strani saveta. Jedan savet može imati više oznaka.</p>
+        <ul class="zm-tag-list" id="tagsModalList"></ul>
+        <form id="tagsForm" class="zm-tag-add">
+            <input type="text" id="tagInput" placeholder="npr. testenina" aria-label="Nova oznaka" autocomplete="off" required>
+            <button type="submit">+ Dodaj</button>
+        </form>
+        <p class="zm-help">Ako obrišeš oznaku, skida se i sa svih saveta.</p>
+        <div class="zm-footer">
+            <button type="button" class="zm-cancel" data-close-tags>Zatvori</button>
+        </div>
+    </div>
+</div>
+
+<!-- POTVRDA BRISANJA -->
+<div class="confirm-modal" id="confirmModal" hidden>
+    <div class="confirm-backdrop"></div>
+    <div class="confirm-dialog" role="dialog" aria-modal="true" aria-labelledby="confirmMessage">
+        <p class="confirm-message" id="confirmMessage"></p>
+        <div class="confirm-actions">
+            <button type="button" class="confirm-cancel">Otkaži</button>
+            <button type="button" class="confirm-ok delete-recipe-button">Obriši</button>
+        </div>
+    </div>
+</div>
+
+<script>window.TREE_KIND = "saveti";</script>
+<script src="js/db.js?v=26"></script>
+<script src="js/zacini.js?v=9"></script>
+<script>
+    // Gost link (?gost=1) prenosi se i na drugu stranicu.
+    if (new URLSearchParams(location.search).get("gost") === "1") {
+        document.querySelectorAll("a[data-keep-gost]").forEach(link => {
+            link.href = link.getAttribute("href").split("?")[0] + "?gost=1";
+        });
+    }
+</script>
+
+</body>
+</html>
