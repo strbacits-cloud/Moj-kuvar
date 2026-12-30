@@ -905,6 +905,15 @@ document.addEventListener("DOMContentLoaded", async () => {
         return `${parsed.number} ${unit}${rest.length ? " " + rest.join(" ") : ""}`.trim();
     }
 
+    // Naslov grupacije sastojaka, npr. "Sastojci za testo", "Za fil", "Glazura:".
+    function isIngredientGroupHeader(line) {
+        const lower = line.toLowerCase();
+        if (/:\s*$/.test(lower)) return true;
+        if (/^sastojci(\b|$)/.test(lower)) return true;
+        if (/^za\s+\S/.test(lower) && !/\d/.test(line)) return true;
+        return false;
+    }
+
     // Vraća { type: "text", text } ili { type: "ask", name } za jedan red.
     function formatIngredientLine(rawLine) {
         let line = String(rawLine || "").replace(/\u00a0/g, " ").trim();
@@ -913,6 +922,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         // Skini bullets i brojeve tipa "1." sa početka.
         line = line.replace(/^[-–—•*·]+\s*/, "").replace(/^\d+[.)]\s+/, "").trim();
         if (!line) return { type: "empty" };
+
+        // Naslov grupacije ostaje kako je, ne traži količinu.
+        if (isIngredientGroupHeader(line)) {
+            return { type: "text", text: capitalizeFirst(line) };
+        }
 
         // Red već ima " - " (uređen ranije ili ručno).
         const separator = line.match(/^(.*?)\s+[-–—]\s+(.+)$/);
