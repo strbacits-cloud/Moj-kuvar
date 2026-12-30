@@ -158,6 +158,9 @@ document.addEventListener("DOMContentLoaded", async () => {
     let reorderMode = false;
     // Koje su grupe otvorene u drvetu (prikazuju podgrupe i unose).
     const expandedGroups = new Set();
+    // Telefon: u panelu „Grupe" se vidi samo jedan nivo; ovo je grupa koja je otvorena.
+    const mobileQuery = window.matchMedia("(max-width: 800px)");
+    let mobileGroupId = null;
 
 
     // ==========================================
@@ -281,7 +284,77 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
+        // Telefon: spisak grupa jedan po jedan nivo (bez uvlačenja).
+        // U režimu redosleda ostaje obično drvo.
+        if (mobileQuery.matches && !reorderMode) {
+            renderTreeMobile();
+            return;
+        }
+
         tree.nodes.forEach(node => treeEl.appendChild(buildTreeBranch(node, null)));
+    }
+
+    // Prikaz grupa na telefonu: prvo nivo grana, pa deca izabrane grupe.
+    function renderTreeMobile() {
+        let current = null;
+        if (mobileGroupId) {
+            const found = locateNode(mobileGroupId);
+            if (found && found.node.type === "group") current = found;
+        }
+        if (!current) mobileGroupId = null;
+
+        if (current) {
+            const nav = el("div", "ztm-nav");
+            const backBtn = el("button", "ztm-back", "‹ Nazad");
+            backBtn.type = "button";
+            backBtn.addEventListener("click", () => {
+                const parentGroup = current.path[current.path.length - 1];
+                mobileGroupId = parentGroup ? parentGroup.id : null;
+                renderTree();
+            });
+            nav.appendChild(backBtn);
+            const trail = [TREE_ROOT_LABEL, ...current.path.map(g => g.title), current.node.title];
+            nav.appendChild(el("span", "ztm-path", trail.join(" › ")));
+            treeEl.appendChild(nav);
+        }
+
+        const nodes = current ? current.node.children : tree.nodes;
+        if (!nodes.length) {
+            treeEl.appendChild(el("p", "zt-empty", "Ova grupa je prazna."));
+            return;
+        }
+
+        const list = el("div", "ztm-list");
+        nodes.forEach(node => {
+            const row = el("button", "ztm-row" + (node.type === "group" ? " is-group" : " is-item")
+                + (node.id === selectedNodeId ? " is-selected" : ""));
+            row.type = "button";
+            row.appendChild(el("span", "ztm-name", node.title));
+            if (node.type === "group") {
+                if (node.children.length) {
+                    row.appendChild(el("span", "ztm-info", String(countItemsDeep(node.children))));
+                }
+                row.appendChild(el("span", "ztm-arrow", "›"));
+            }
+            row.addEventListener("click", () => {
+                if (node.type === "group") {
+                    // Grupa se otvara u panelu i prikazuje se u glavnom delu.
+                    mobileGroupId = node.id;
+                    selectedNodeId = node.id;
+                    if (searchQuery) {
+                        searchQuery = "";
+                        searchInput.value = "";
+                    }
+                    activeTag = null;
+                    renderAll();
+                } else {
+                    // Unos se prikazuje i panel se zatvara.
+                    selectNode(node.id);
+                }
+            });
+            list.appendChild(row);
+        });
+        treeEl.appendChild(list);
     }
 
     function buildTreeBranch(node, parent) {
@@ -1239,7 +1312,15 @@ document.addEventListener("DOMContentLoaded", async () => {
     openTreeBtn.addEventListener("click", () => {
         const isOpen = treePanel.classList.toggle("is-open");
         openTreeBtn.setAttribute("aria-expanded", String(isOpen));
+        if (isOpen) {
+            // Na telefonu panel uvek počinje od prvog nivoa.
+            mobileGroupId = null;
+            renderTree();
+        }
     });
+
+    // Promena širine ekrana (telefon ↔ računar): iscrtaj drvo na nov način.
+    mobileQuery.addEventListener?.("change", () => renderTree());
 
     editTagsBtn?.addEventListener("click", openTagsModal);
 
