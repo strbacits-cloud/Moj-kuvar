@@ -25,6 +25,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     const summaryEl = document.getElementById("zaciniSummary");
     const addRootGroupBtn = document.getElementById("addRootGroup");
     const openTreeBtn = document.getElementById("openTree");
+    const closeTreeBtn = document.getElementById("closeTree");
+    const treeBackdrop = document.getElementById("treeBackdrop");
     const themeToggleButton = document.getElementById("themeToggle");
 
     const nodeModal = document.getElementById("nodeModal");
@@ -470,10 +472,24 @@ document.addEventListener("DOMContentLoaded", async () => {
         activeTag = null;
 
         // Na telefonu se drvo zatvara posle izbora.
-        treePanel.classList.remove("is-open");
-        openTreeBtn.setAttribute("aria-expanded", "false");
+        closeTreePanel();
 
         renderAll();
+    }
+
+    // Panel „Grupe" na telefonu: izlazi sa leve strane i zatvara se.
+    function openTreePanel() {
+        treePanel.classList.add("is-open");
+        document.body.classList.add("tree-open");
+        if (treeBackdrop) treeBackdrop.hidden = false;
+        openTreeBtn.setAttribute("aria-expanded", "true");
+    }
+
+    function closeTreePanel() {
+        treePanel.classList.remove("is-open");
+        document.body.classList.remove("tree-open");
+        if (treeBackdrop) treeBackdrop.hidden = true;
+        openTreeBtn.setAttribute("aria-expanded", "false");
     }
 
 
@@ -747,8 +763,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                     searchQuery = "";
                     searchInput.value = "";
                 }
-                treePanel.classList.remove("is-open");
-                openTreeBtn.setAttribute("aria-expanded", "false");
+                closeTreePanel();
                 renderAll();
             });
             tagsList.appendChild(chip);
@@ -1310,17 +1325,27 @@ document.addEventListener("DOMContentLoaded", async () => {
     });
 
     openTreeBtn.addEventListener("click", () => {
-        const isOpen = treePanel.classList.toggle("is-open");
-        openTreeBtn.setAttribute("aria-expanded", String(isOpen));
-        if (isOpen) {
-            // Na telefonu panel uvek počinje od prvog nivoa.
-            mobileGroupId = null;
-            renderTree();
+        if (treePanel.classList.contains("is-open")) {
+            closeTreePanel();
+            return;
         }
+        openTreePanel();
+        // Na telefonu panel uvek počinje od prvog nivoa.
+        mobileGroupId = null;
+        renderTree();
+    });
+
+    closeTreeBtn?.addEventListener("click", closeTreePanel);
+    treeBackdrop?.addEventListener("click", closeTreePanel);
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeTreePanel();
     });
 
     // Promena širine ekrana (telefon ↔ računar): iscrtaj drvo na nov način.
-    mobileQuery.addEventListener?.("change", () => renderTree());
+    mobileQuery.addEventListener?.("change", () => {
+        if (!mobileQuery.matches) closeTreePanel();
+        renderTree();
+    });
 
     editTagsBtn?.addEventListener("click", openTagsModal);
 

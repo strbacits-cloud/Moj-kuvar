@@ -591,19 +591,68 @@ body.guest-mode .owner-only {
 
 /* --- Telefon / uži ekran --- */
 
+.ztm-close {
+    display: none;
+    align-items: center;
+    margin: 0;
+    padding: 6px 12px;
+    background: #eef2ea;
+    color: #3f5639;
+    border-radius: 8px;
+    font-size: 14px;
+}
+
+.ztm-close:hover {
+    background: #dde5d6;
+    color: #2c3e27;
+}
+
 @media (max-width: 800px) {
     .zacini-layout {
         grid-template-columns: 1fr;
     }
 
+    /* Panel „Grupe" na telefonu izlazi sa leve strane i prekriva stranu. */
     .zacini-side {
-        position: static;
+        position: fixed;
+        top: 0;
+        left: 0;
+        bottom: 0;
+        width: min(330px, 88vw);
         max-height: none;
-        display: none;
+        margin: 0;
+        padding: 16px 16px 40px;
+        border-radius: 0 14px 14px 0;
+        overflow-y: auto;
+        z-index: 1150;
+        transform: translateX(-102%);
+        transition: transform 0.22s ease;
+        box-shadow: 0 0 40px rgba(0, 0, 0, 0.35);
     }
 
     .zacini-side.is-open {
-        display: block;
+        transform: translateX(0);
+    }
+
+    body.tree-open {
+        overflow: hidden;
+    }
+
+    .zacini-side-head {
+        flex-wrap: wrap;
+    }
+
+    .zacini-side-head h2 {
+        flex: 1;
+    }
+
+    .zacini-side-head .zacini-side-actions {
+        width: 100%;
+        justify-content: flex-start;
+    }
+
+    .ztm-close {
+        display: inline-flex;
     }
 
     .mobile-tree-btn {
@@ -1280,6 +1329,16 @@ html.dark .ztm-back {
 }
 
 html.dark .ztm-back:hover {
+    background: #37432f;
+    color: #e6f0dc;
+}
+
+html.dark .ztm-close {
+    background: #2c3626;
+    color: #cfe0c2;
+}
+
+html.dark .ztm-close:hover {
     background: #37432f;
     color: #e6f0dc;
 }

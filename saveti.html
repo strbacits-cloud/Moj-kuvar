@@ -9,7 +9,7 @@
     <link rel="preconnect" href="https://accounts.google.com" crossorigin>
     <link rel="preload" href="https://accounts.google.com/gsi/client" as="script">
     <link rel="stylesheet" href="css/style.css?v=22">
-    <link rel="stylesheet" href="css/zacini.css?v=10">
+    <link rel="stylesheet" href="css/zacini.css?v=11">
 </head>
 <body>
 
@@ -47,11 +47,14 @@
         <button type="button" id="editTagsBtn" class="link-button owner-only">Uredi oznake</button>
     </div>
 
+    <div id="treeBackdrop" class="filter-backdrop" hidden></div>
+
     <div class="zacini-layout">
 
         <aside class="zacini-side" id="zaciniTreePanel" aria-label="Grupe saveta">
             <div class="zacini-side-head">
                 <h2>Grupe</h2>
+                <button type="button" id="closeTree" class="ztm-close" aria-label="Zatvori grupe">✕ Zatvori</button>
                 <div class="zacini-side-actions">
                     <button type="button" id="addRootGroup" class="link-button owner-only">+ Nova grana</button>
                     <button type="button" id="reorderTreeBtn" class="link-button owner-only" aria-pressed="false">↕ Uredi redosled</button>
@@ -176,7 +179,7 @@
 
 <script>window.TREE_KIND = "saveti";</script>
 <script src="js/db.js?v=27"></script>
-<script src="js/zacini.js?v=10"></script>
+<script src="js/zacini.js?v=11"></script>
 <script>
     // Gost link (?gost=1) prenosi se i na drugu stranicu.
     if (new URLSearchParams(location.search).get("gost") === "1") {
