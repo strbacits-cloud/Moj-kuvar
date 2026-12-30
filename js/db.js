@@ -231,9 +231,22 @@ async function findDriveFile(query) {
     return data.files?.[0] || null;
 }
 
+let folderIdPromise = null;
+
 async function ensureFolder() {
     if (folderId) return folderId;
 
+    // Ako dva dela aplikacije traže folder u isto vreme, traži se samo jednom.
+    if (!folderIdPromise) {
+        folderIdPromise = findOrCreateFolder().finally(() => {
+            folderIdPromise = null;
+        });
+    }
+
+    return folderIdPromise;
+}
+
+async function findOrCreateFolder() {
     const existing = await findDriveFile(
         `name = '${DRIVE_FOLDER_NAME}' and mimeType = '${FOLDER_MIME}' and trashed = false`
     );

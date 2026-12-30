@@ -968,6 +968,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     try {
         await waitForGoogleSignIn();
+        // Spisak sličica ide u pozadini, uporedo sa čitanjem recepata.
+        ensureMediaIndex().catch(error => {
+            console.error("Spisak sličica nije učitan:", error);
+        });
         await openDatabase();
         console.log("MojKuvarDB: Podaci su učitani sa Google Drive-a.");
 
@@ -983,41 +987,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             });
         }
 
-        // Jedan spisak fajlova služi za male sličice na karticama
-        // i za proveru medija ispod, pa se ne traži dvaput.
-        try {
-            await ensureMediaIndex();
-        } catch (error) {
+        // Spisak fajlova za male sličice na karticama učitava se u pozadini,
+        // da prvi prikaz recepata ne čeka Drive. Kartice same uzmu sličice
+        // čim spisak stigne.
+        ensureMediaIndex().catch(error => {
             console.error("Spisak sličica nije učitan:", error);
-        }
-
-        // Gost ne menja podatke, pa preskačemo premeštanje i proveru.
-        if (!guestMode) {
-            // Starije slike stoje u kuvar.json kao base64. Prebacujemo ih na Drive,
-            // da brisanje recepta može da obriše i njegove fajlove.
-            try {
-                const migration = await migrateInlineMedia();
-                if (migration.moved) {
-                    showToast(`Slike i video su premešteni na Drive: ${migration.moved}.`, "success");
-                }
-                if (migration.failed) {
-                    showToast(`Nije premešteno fajlova: ${migration.failed}.`, "error");
-                }
-            } catch (error) {
-                console.error("Premeštanje slika na Drive nije uspelo:", error);
-                showToast("Slike nisu premeštene na Drive.", "error");
-            }
-
-            // Slike i video koji su ručno obrisani na Drive-u uklanjaju se iz recepata.
-            try {
-                const removedRefs = await pruneMissingMedia();
-                if (removedRefs) {
-                    showToast(`Uklonjeno slika i videa kojih nema na Drive-u: ${removedRefs}.`, "info");
-                }
-            } catch (error) {
-                console.error("Provera slika na Drive-u nije uspela:", error);
-            }
-        }
+        });
     } catch (error) {
         console.error("Greška pri otvaranju baze:", error);
         showToast(error.message || "Google Drive nije dostupan.", "error");
@@ -2138,6 +2113,42 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
     });
 
+    // Čišćenje medija za vlasnika ide u pozadini, posle prvog prikaza,
+    // da se recepti vide odmah i kad Drive radi sporo.
+    async function runMediaMaintenance() {
+        // Starije slike stoje u kuvar.json kao base64. Prebacujemo ih na Drive,
+        // da brisanje recepta može da obriše i njegove fajlove.
+        let changed = false;
+        try {
+            const migration = await migrateInlineMedia();
+            if (migration.moved) {
+                changed = true;
+                showToast(`Slike i video su premešteni na Drive: ${migration.moved}.`, "success");
+            }
+            if (migration.failed) {
+                showToast(`Nije premešteno fajlova: ${migration.failed}.`, "error");
+            }
+        } catch (error) {
+            console.error("Premeštanje slika na Drive nije uspelo:", error);
+            showToast("Slike nisu premeštene na Drive.", "error");
+        }
+
+        // Slike i video koji su ručno obrisani na Drive-u uklanjaju se iz recepata.
+        try {
+            const removedRefs = await pruneMissingMedia();
+            if (removedRefs) {
+                changed = true;
+                showToast(`Uklonjeno slika i videa kojih nema na Drive-u: ${removedRefs}.`, "info");
+            }
+        } catch (error) {
+            console.error("Provera slika na Drive-u nije uspela:", error);
+        }
+
+        if (changed) {
+            await renderRecipes({ refreshDb: true });
+        }
+    }
+
     // ==========================================
     // 14. POČETNO UČITAVANJE
     // ==========================================
@@ -2149,5 +2160,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     replaceHistory({ page: "home" });
     showPage("home");
     console.log("Moj kuvar je uspešno pokrenut.");
+
+    // Gost ne menja podatke, pa preskačemo premeštanje i proveru.
+    if (!guestMode) {
+        runMediaMaintenance();
+    }
 
 });
