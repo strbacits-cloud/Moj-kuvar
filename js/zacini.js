@@ -692,15 +692,39 @@ document.addEventListener("DOMContentLoaded", async () => {
             return;
         }
 
-        tags.forEach(tag => {
+        tags.forEach((tag, index) => {
             const li = document.createElement("li");
-            li.appendChild(el("span", null, tag));
+
+            const sortGroup = el("div", "zm-tag-sort");
+            const upBtn = makeButton("▲", `Pomeri ${tag} gore`, "zm-tag-move-btn", () => moveTag(tag, -1));
+            upBtn.disabled = index === 0;
+            const downBtn = makeButton("▼", `Pomeri ${tag} dole`, "zm-tag-move-btn", () => moveTag(tag, 1));
+            downBtn.disabled = index === tags.length - 1;
+            sortGroup.appendChild(upBtn);
+            sortGroup.appendChild(downBtn);
+
+            const label = el("span", "zm-tag-name", tag);
+            li.appendChild(sortGroup);
+            li.appendChild(label);
             li.appendChild(makeButton("Obriši", `Obriši oznaku ${tag}`, "zc-btn zc-btn-danger", async () => {
                 const ok = await showConfirm(`Obrisati oznaku „${tag}"? Skinuti će se i sa svih začina.`, "Obriši oznaku");
                 if (ok) removeTag(tag);
             }));
             tagsModalList.appendChild(li);
         });
+    }
+
+    // Pomera oznaku gore ili dole (-1 / +1).
+    async function moveTag(tag, delta) {
+        const tags = tagsOfTree();
+        const index = tags.indexOf(tag);
+        const target = index + delta;
+        if (index < 0 || target < 0 || target >= tags.length) return;
+        [tags[index], tags[target]] = [tags[target], tags[index]];
+        tree.tags = tags;
+        renderTagsModal();
+        renderAll();
+        await persistTree();
     }
 
     function openTagsModal() {
