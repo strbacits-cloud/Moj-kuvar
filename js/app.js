@@ -814,12 +814,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         renderRecipes({ refreshDb: true }).then(() => showPage("home"));
     });
 
+    // Prazni redovi se čuvaju (jedan prazan red = granica grupe), samo se skraćuju na jedan i brišu na krajevima.
     function getIngredientsLines(recipe) {
         if (typeof recipe.ingredientsText === "string" && recipe.ingredientsText.trim()) {
-            return recipe.ingredientsText
-                .split(/\r?\n/)
-                .map(line => line.trim())
-                .filter(Boolean);
+            const lines = [];
+            recipe.ingredientsText.split(/\r?\n/).forEach(raw => {
+                const line = raw.trim();
+                if (!line) {
+                    if (lines.length && lines[lines.length - 1] !== "") lines.push("");
+                    return;
+                }
+                lines.push(line);
+            });
+            while (lines.length && lines[lines.length - 1] === "") lines.pop();
+            return lines;
         }
         if (Array.isArray(recipe.ingredients)) {
             return recipe.ingredients
@@ -2137,10 +2145,11 @@ document.addEventListener("DOMContentLoaded", async () => {
         ingredientsCol.appendChild(createTextElement("h3", "Sastojci"));
 
         const lines = getIngredientsLines(recipe);
-        if (lines.length > 0) {
+        const shownLines = lines.filter(line => line !== "");
+        if (shownLines.length > 0) {
             const ul = document.createElement("ul");
             ul.className = "details-ingredients-list";
-            lines.forEach(line => ul.appendChild(createTextElement("li", line)));
+            shownLines.forEach(line => ul.appendChild(createTextElement("li", line)));
             ingredientsCol.appendChild(ul);
         } else {
             ingredientsCol.appendChild(createTextElement("p", "Sastojci nisu uneti."));
