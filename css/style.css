@@ -811,6 +811,12 @@ input[type="file"] {
     line-height: 1.7;
 }
 
+.details-ingredients-list li.ingredient-group-gap {
+    list-style: none;
+    height: 12px;
+    padding: 0;
+}
+
 .recipe-detail-main-image {
     display: block;
     width: 100%;

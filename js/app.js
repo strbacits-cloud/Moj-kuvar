@@ -2145,11 +2145,20 @@ document.addEventListener("DOMContentLoaded", async () => {
         ingredientsCol.appendChild(createTextElement("h3", "Sastojci"));
 
         const lines = getIngredientsLines(recipe);
-        const shownLines = lines.filter(line => line !== "");
-        if (shownLines.length > 0) {
+        if (lines.length > 0) {
             const ul = document.createElement("ul");
             ul.className = "details-ingredients-list";
-            shownLines.forEach(line => ul.appendChild(createTextElement("li", line)));
+            lines.forEach(line => {
+                if (line === "") {
+                    // Prazan red je granica grupe sastojaka i prikazuje se kao razmak.
+                    const gap = document.createElement("li");
+                    gap.className = "ingredient-group-gap";
+                    gap.setAttribute("aria-hidden", "true");
+                    ul.appendChild(gap);
+                    return;
+                }
+                ul.appendChild(createTextElement("li", line));
+            });
             ingredientsCol.appendChild(ul);
         } else {
             ingredientsCol.appendChild(createTextElement("p", "Sastojci nisu uneti."));
@@ -2495,8 +2504,11 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         if (editingRecipeId !== null) recipe.id = editingRecipeId;
 
+        const wasEditing = editingRecipeId !== null;
+        const savedRecipeId = editingRecipeId;
+
         try {
-            if (editingRecipeId !== null) {
+            if (wasEditing) {
                 await updateRecipe(recipe);
                 showToast("Recept je uspešno izmenjen.", "success");
             } else {
@@ -2507,6 +2519,17 @@ document.addEventListener("DOMContentLoaded", async () => {
             resetRecipeForm();
             editorTitle.textContent = "Novi recept";
             await renderRecipes({ refreshDb: true });
+
+            if (wasEditing) {
+                // Posle izmene se otvara pregled recepta, ne početna strana.
+                const saved = cachedRecipes.find(item => item.id === savedRecipeId);
+                if (saved) {
+                    replaceHistory({ page: "details", recipeId: saved.id });
+                    showRecipeDetails(saved);
+                    return;
+                }
+            }
+
             replaceHistory({ page: "home" });
             showPage("home");
         } catch (error) {
