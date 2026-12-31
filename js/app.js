@@ -987,6 +987,9 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (a === b) return true;
         // Kratki nastavci: "crni" -> "crn" se poklapa sa "crnog" (crn + og).
         if (Math.min(a.length, b.length) < 3) return false;
+        // Pomično "a": "pirinč" i "pirinač" daju isti koren bez "a" ("prnc").
+        const aNoA = a.replace(/a/g, "");
+        if (aNoA.length >= 4 && aNoA === b.replace(/a/g, "")) return true;
         const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
         return longer.startsWith(shorter) && longer.length - shorter.length <= 2;
     }
@@ -1056,20 +1059,23 @@ document.addEventListener("DOMContentLoaded", async () => {
                 break;
             }
         }
-        if (numberIndex === -1) return { number: null, unit: "", rest: words.slice(), quantityText: "" };
+        if (numberIndex === -1) return { number: null, unit: "", explicit: false, rest: words.slice(), quantityText: "" };
 
         let unit = defaultUnit;
         let unitIndex = -1;
+        let explicit = false;
         if (parsedNumber.attachedUnit) {
             if (!isIngredientUnit(parsedNumber.attachedUnit)) return null;
             unit = normalizeUnitWord(parsedNumber.attachedUnit);
+            explicit = true;
         } else if (words[numberIndex + 1] && isIngredientUnit(words[numberIndex + 1])) {
             unit = normalizeUnitWord(words[numberIndex + 1]);
             unitIndex = numberIndex + 1;
+            explicit = true;
         }
 
         const rest = words.filter((_, index) => index !== numberIndex && index !== unitIndex);
-        return { number: parsedNumber.number, unit, rest, quantityText: `${parsedNumber.number} ${unit}` };
+        return { number: parsedNumber.number, unit, explicit, rest, quantityText: `${parsedNumber.number} ${unit}` };
     }
 
     function findFreeQuantity(words) {
@@ -1082,7 +1088,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         return FREE_QUANTITY_WORDS.includes(joined);
     }
 
-    // Vraća { type: "text", text } | { type: "unknown", raw, name } | { type: "empty" }.
+    // Izvlači zagrade iz reda: "1 šargarepa (rendana)" -> tekst "1 šargarepa", napomena "(rendana)".
+    function splitParentheticals(text) {
+        const notes = [];
+        const rest = String(text || "").replace(/\(([^()]*)\)/g, (_, inner) => {
+            const note = inner.trim();
+            if (note) notes.push(`(${note})`);
+            return " ";
+        });
+        return { text: rest.replace(/\s+/g, " ").trim(), note: notes.join(" ") };
+    }
+
+    // Reči reda bez crta koje razdvajaju naziv i količinu.
+    function lineWords(text) {
+        return String(text || "").split(/\s+/).filter(word => word && !/^[-–—]+$/.test(word));
+    }
+
+    // Vraća { type: "text", text } | { type: "unknown", raw, name, note, quantity } | { type: "empty" }.
     // isFirstAfterEmpty označava prvi red posle praznog reda (kandidat za naslov grupe).
     function formatIngredientLine(rawLine, list, isFirstAfterEmpty) {
         const line = String(rawLine || "").replace(/\u00a0/g, " ").trim();
@@ -1091,20 +1113,24 @@ document.addEventListener("DOMContentLoaded", async () => {
         const clean = line.replace(/^[-–—•*·]+\s*/, "").replace(/^\d+[.)]\s+/, "").trim();
         if (!clean) return { type: "empty" };
 
-        const words = clean.split(/\s+/);
+        const { text: coreText, note } = splitParentheticals(clean);
+        const words = lineWords(coreText);
         const match = findNamirnicaMatch(words, list);
 
         if (match) {
             const name = capitalizeFirst(match.item.name);
             const restWords = words.filter((_, i) => i < match.start || i >= match.start + match.length);
-            if (!restWords.length) return { type: "text", text: name };
+            if (!restWords.length) return { type: "text", text: note ? `${name} ${note}` : name };
 
             const qty = parseQuantityFromWords(restWords, namirnicaFirstUnit(match.item));
-            if (qty && qty.number !== null && !qty.rest.length) {
-                return { type: "text", text: `${name} - ${qty.quantityText}` };
+            if (qty && qty.number !== null) {
+                const parts = [name];
+                if (note) parts.push(note);
+                if (qty.rest.length) parts.push(qty.rest.join(" ").toLowerCase());
+                return { type: "text", text: `${parts.join(" ")} - ${qty.quantityText}` };
             }
             if (qty && qty.number === null && isFreeQuantityExact(qty.rest)) {
-                return { type: "text", text: `${name} ${qty.rest.join(" ").toLowerCase()}` };
+                return { type: "text", text: `${name} ${note ? note + " " : ""}${qty.rest.join(" ").toLowerCase()}` };
             }
             // Ostalo (npr. "so i biber po ukusu") ostaje kako je.
             return { type: "text", text: capitalizeFirst(clean) };
@@ -1121,21 +1147,24 @@ document.addEventListener("DOMContentLoaded", async () => {
             return { type: "text", text: capitalizeFirst(clean) };
         }
 
-        // Nepoznata namirnica: naziv bez broja i jedinice.
-        let nameWords = words.slice();
+        // Nepoznata namirnica: naziv bez broja, jedinice i zagrada.
         const qty = parseQuantityFromWords(words, "kom");
+        let nameWords = words.slice();
         if (qty && qty.number !== null) nameWords = qty.rest;
-        const unknownName = capitalizeFirst(nameWords.join(" ") || clean);
-        return { type: "unknown", raw: clean, name: unknownName };
+        const unknownName = capitalizeFirst(nameWords.join(" ") || coreText || clean);
+        const quantity = qty && qty.number !== null ? { number: qty.number, unit: qty.unit, explicit: qty.explicit } : null;
+        return { type: "unknown", raw: clean, name: unknownName, note, quantity };
     }
 
     function formatUnknownRow(entry, item) {
         const name = capitalizeFirst(item.name);
-        const words = String(entry.raw || "").split(/\s+/).filter(Boolean);
-        const qty = parseQuantityFromWords(words, namirnicaFirstUnit(item));
-        if (qty && qty.number !== null) return `${name} - ${qty.quantityText}`;
-        if (isFreeQuantityExact(words)) return `${name} ${words.join(" ").toLowerCase()}`;
-        return name;
+        const parts = [name];
+        if (entry.note) parts.push(entry.note);
+        if (entry.quantity && entry.quantity.number !== null) {
+            const unit = entry.quantity.explicit ? entry.quantity.unit : namirnicaFirstUnit(item);
+            return `${parts.join(" ")} - ${entry.quantity.number} ${unit}`;
+        }
+        return parts.join(" ");
     }
 
     let pendingUnknownEntries = null;
