@@ -2323,8 +2323,14 @@ body.guest-mode #openNamirnice {
 
 .unknown-ing-name {
     flex: 1 1 140px;
+    min-width: 0;
+    padding: 8px 10px;
     font-weight: bold;
     font-size: 14px;
+}
+
+.unknown-ing-name:disabled {
+    opacity: 0.6;
 }
 
 .unknown-ing-units {

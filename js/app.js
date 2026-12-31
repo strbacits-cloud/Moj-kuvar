@@ -850,7 +850,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         "pakovanje", "paketa", "paket", "paketić",
         "konzerva", "konzerve", "konzervu",
         "list", "lista", "listova", "prstohvat", "prstohvata",
-        "veza", "veze", "grančica", "grančice",
+        "veza", "veze", "vezica", "vezice", "vezicu", "grančica", "grančice",
         "kocka", "kocke", "kockicu",
         "kriška", "kriške", "kriški",
         "čaša", "čaše", "čašu", "čašica", "čašice",
@@ -1129,8 +1129,18 @@ document.addEventListener("DOMContentLoaded", async () => {
                 if (qty.rest.length) parts.push(qty.rest.join(" ").toLowerCase());
                 return { type: "text", text: `${parts.join(" ")} - ${qty.quantityText}` };
             }
+            const freeBefore = words.slice(0, match.start).some(word => FREE_QUANTITY_WORDS.includes(stripDiacriticsLower(word)));
+            // Količina ispred naziva: "malo ruzmarina" -> "Ruzmarin - malo".
+            if (qty && qty.number === null && freeBefore && qty.rest.length) {
+                return { type: "text", text: `${name} ${note ? note + " " : ""}- ${qty.rest.join(" ").toLowerCase()}` };
+            }
             if (qty && qty.number === null && isFreeQuantityExact(qty.rest)) {
-                return { type: "text", text: `${name} ${note ? note + " " : ""}${qty.rest.join(" ").toLowerCase()}` };
+                const freeText = qty.rest.join(" ").toLowerCase();
+                const sep = freeText.indexOf(" ") === -1 ? " - " : " ";
+                return { type: "text", text: `${name}${note ? " " + note : ""}${sep}${freeText}` };
+            }
+            if (qty && qty.number === null && qty.rest.length && findFreeQuantity(qty.rest)) {
+                return { type: "text", text: `${name} ${note ? note + " " : ""}- ${qty.rest.join(" ").toLowerCase()}` };
             }
             // Ostalo (npr. "so i biber po ukusu") ostaje kako je.
             return { type: "text", text: capitalizeFirst(clean) };
@@ -1180,9 +1190,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             row.className = "unknown-ing-row";
             row.dataset.state = "add";
 
-            const nameEl = document.createElement("span");
-            nameEl.className = "unknown-ing-name";
-            nameEl.textContent = entry.name;
+            const nameInput = document.createElement("input");
+            nameInput.type = "text";
+            nameInput.className = "unknown-ing-name";
+            nameInput.value = entry.name;
+            nameInput.setAttribute("aria-label", `Naziv namirnice za red: ${entry.raw}`);
 
             const input = document.createElement("input");
             input.type = "text";
@@ -1207,6 +1219,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 addBtn.classList.toggle("is-active", add);
                 keepBtn.classList.toggle("is-active", !add);
                 input.disabled = !add;
+                nameInput.disabled = !add;
             };
 
             addBtn.addEventListener("click", () => setState("add"));
@@ -1216,7 +1229,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             actions.className = "unknown-ing-actions";
             actions.append(addBtn, keepBtn);
 
-            row.append(nameEl, input, actions);
+            row.append(nameInput, input, actions);
+            entry.nameInput = nameInput;
             entry.input = input;
             entry.row = row;
             unknownIngList.appendChild(row);
@@ -1327,7 +1341,8 @@ document.addEventListener("DOMContentLoaded", async () => {
                 return;
             }
 
-            const name = capitalizeFirst(entry.name);
+            const typedName = entry.nameInput ? entry.nameInput.value.trim() : "";
+            const name = capitalizeFirst(typedName || entry.name);
             const units = String(entry.input ? entry.input.value : "")
                 .split(/[,;]/)
                 .map(unit => normalizeUnitWord(unit))
