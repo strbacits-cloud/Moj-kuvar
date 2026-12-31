@@ -1110,8 +1110,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         const line = String(rawLine || "").replace(/\u00a0/g, " ").trim();
         if (!line) return { type: "empty" };
 
-        const clean = line.replace(/^[-–—•*·]+\s*/, "").replace(/^\d+[.)]\s+/, "").trim();
+        let clean = line.replace(/^[-–—•*·]+\s*/, "").replace(/^\d+[.)]\s+/, "").trim();
         if (!clean) return { type: "empty" };
+
+        // "Opciono:" na početku ili "- Opciono" na kraju reda -> opcija se pamti i piše na kraju.
+        let optional = false;
+        const optPrefix = clean.match(/^(opciono|opcionalno)\s*:?\s+/i);
+        if (optPrefix) {
+            optional = true;
+            clean = clean.slice(optPrefix[0].length).trim();
+        }
+        const optSuffix = clean.match(/\s[-–—]\s*(opciono|opcionalno)\s*$/i);
+        if (optSuffix) {
+            optional = true;
+            clean = clean.slice(0, optSuffix.index).trim();
+        }
+        if (!clean) return { type: "empty" };
+        const finish = text => (optional ? `${text} - Opciono` : text);
 
         const { text: coreText, note } = splitParentheticals(clean);
         const words = lineWords(coreText);
@@ -1120,41 +1135,41 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (match) {
             const name = capitalizeFirst(match.item.name);
             const restWords = words.filter((_, i) => i < match.start || i >= match.start + match.length);
-            if (!restWords.length) return { type: "text", text: note ? `${name} ${note}` : name };
+            if (!restWords.length) return { type: "text", text: finish(note ? `${name} ${note}` : name) };
 
             const qty = parseQuantityFromWords(restWords, namirnicaFirstUnit(match.item));
             if (qty && qty.number !== null) {
                 const parts = [name];
                 if (note) parts.push(note);
                 if (qty.rest.length) parts.push(qty.rest.join(" ").toLowerCase());
-                return { type: "text", text: `${parts.join(" ")} - ${qty.quantityText}` };
+                return { type: "text", text: finish(`${parts.join(" ")} - ${qty.quantityText}`) };
             }
             const freeBefore = words.slice(0, match.start).some(word => FREE_QUANTITY_WORDS.includes(stripDiacriticsLower(word)));
             // Količina ispred naziva: "malo ruzmarina" -> "Ruzmarin - malo".
             if (qty && qty.number === null && freeBefore && qty.rest.length) {
-                return { type: "text", text: `${name} ${note ? note + " " : ""}- ${qty.rest.join(" ").toLowerCase()}` };
+                return { type: "text", text: finish(`${name} ${note ? note + " " : ""}- ${qty.rest.join(" ").toLowerCase()}`) };
             }
             if (qty && qty.number === null && isFreeQuantityExact(qty.rest)) {
                 const freeText = qty.rest.join(" ").toLowerCase();
                 const sep = freeText.indexOf(" ") === -1 ? " - " : " ";
-                return { type: "text", text: `${name}${note ? " " + note : ""}${sep}${freeText}` };
+                return { type: "text", text: finish(`${name}${note ? " " + note : ""}${sep}${freeText}`) };
             }
             if (qty && qty.number === null && qty.rest.length && findFreeQuantity(qty.rest)) {
-                return { type: "text", text: `${name} ${note ? note + " " : ""}- ${qty.rest.join(" ").toLowerCase()}` };
+                return { type: "text", text: finish(`${name} ${note ? note + " " : ""}- ${qty.rest.join(" ").toLowerCase()}`) };
             }
             // Ostalo (npr. "so i biber po ukusu") ostaje kako je.
-            return { type: "text", text: capitalizeFirst(clean) };
+            return { type: "text", text: finish(capitalizeFirst(clean)) };
         }
 
         const hasNumber = words.some(word => parseIngredientNumber(word));
 
         // Naslov grupacije: prvi red posle praznog reda, bez broja.
         if (isFirstAfterEmpty && !hasNumber) {
-            return { type: "text", text: capitalizeFirst(clean) };
+            return { type: "text", text: finish(capitalizeFirst(clean)) };
         }
 
         if (findFreeQuantity(words)) {
-            return { type: "text", text: capitalizeFirst(clean) };
+            return { type: "text", text: finish(capitalizeFirst(clean)) };
         }
 
         // Nepoznata namirnica: naziv bez broja, jedinice i zagrada.
@@ -1163,18 +1178,21 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (qty && qty.number !== null) nameWords = qty.rest;
         const unknownName = capitalizeFirst(nameWords.join(" ") || coreText || clean);
         const quantity = qty && qty.number !== null ? { number: qty.number, unit: qty.unit, explicit: qty.explicit } : null;
-        return { type: "unknown", raw: clean, name: unknownName, note, quantity };
+        return { type: "unknown", raw: clean, name: unknownName, note, quantity, optional };
     }
 
     function formatUnknownRow(entry, item) {
         const name = capitalizeFirst(item.name);
         const parts = [name];
         if (entry.note) parts.push(entry.note);
+        let text;
         if (entry.quantity && entry.quantity.number !== null) {
             const unit = entry.quantity.explicit ? entry.quantity.unit : namirnicaFirstUnit(item);
-            return `${parts.join(" ")} - ${entry.quantity.number} ${unit}`;
+            text = `${parts.join(" ")} - ${entry.quantity.number} ${unit}`;
+        } else {
+            text = parts.join(" ");
         }
-        return parts.join(" ");
+        return entry.optional ? `${text} - Opciono` : text;
     }
 
     let pendingUnknownEntries = null;
