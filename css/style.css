@@ -2350,6 +2350,17 @@ body.guest-mode #openNamirnice {
     opacity: 0.5;
 }
 
+.unknown-ing-select {
+    flex: 1 1 170px;
+    min-width: 0;
+    padding: 8px 10px;
+    font-size: 14px;
+}
+
+.unknown-ing-select:disabled {
+    opacity: 0.5;
+}
+
 .unknown-ing-actions {
     display: flex;
     gap: 6px;

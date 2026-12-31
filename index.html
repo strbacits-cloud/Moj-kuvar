@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
     <link rel="preload" href="https://accounts.google.com/gsi/client" as="script">
     <link rel="dns-prefetch" href="https://drive.google.com">
-    <link rel="stylesheet" href="css/style.css?v=25">
+    <link rel="stylesheet" href="css/style.css?v=26">
     <link rel="stylesheet" href="css/zacini.css?v=9">
 </head>
 <body>
@@ -321,7 +321,7 @@
             <div class="meta-modal-top">
                 <h3 id="unknownIngTitle">Nepoznati sastojci</h3>
             </div>
-            <p class="modal-help">Ovi redovi nisu u spisku namirnica. Podrazumevano ostaju kako jesu. Ako želiš, ispravi naziv, upiši jedinice mere i izaberi „Dodaj u spisak“.</p>
+            <p class="modal-help">Ovi redovi nisu u spisku namirnica. Podrazumevano ostaju kako jesu. Ako želiš, ispravi naziv, upiši jedinice mere i izaberi „Dodaj u spisak“. Ako je sastojak već u spisku pod sličnim imenom, izaberi ga iz padajućeg menija (grupa „Slični“ ili „Svi sastojci“), pa klikni „Dodaj u spisak“ i „U redu“.</p>
             <div class="unknown-ing-list" id="unknownIngList"></div>
             <div class="meta-modal-footer">
                 <button type="button" class="meta-cancel-btn" data-unknown-cancel>Otkaži</button>
@@ -356,7 +356,7 @@
 </footer>
 
 <script src="js/db.js?v=28"></script>
-<script src="js/app.js?v=27"></script>
+<script src="js/app.js?v=28"></script>
 <script>
     // Gost link (?gost=1) prenosi se i na drugu stranicu.
     if (new URLSearchParams(location.search).get("gost") === "1") {

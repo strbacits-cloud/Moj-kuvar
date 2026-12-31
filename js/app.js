@@ -1206,9 +1206,25 @@ document.addEventListener("DOMContentLoaded", async () => {
 
     let pendingUnknownEntries = null;
 
+    // Slične namirnice iz spiska za nepoznat naziv (npr. "Lovora" -> "Lovorov list").
+    function similarNamirnice(query, list) {
+        const clean = String(query || "").trim();
+        if (!clean) return [];
+        const key = stripDiacriticsLower(clean);
+        const words = clean.split(/\s+/).filter(Boolean);
+        return (list || []).filter(item => {
+            const name = stripDiacriticsLower(item.name);
+            if (!name) return false;
+            if (name.includes(key) || key.includes(name)) return true;
+            const nameWords = String(item.name || "").split(/\s+/).filter(Boolean);
+            return words.some(word => nameWords.some(nameWord => wordsMatch(word, nameWord)));
+        });
+    }
+
     function openUnknownDialog(entries) {
         pendingUnknownEntries = entries;
         unknownIngList.innerHTML = "";
+        const list = namirniceList();
 
         entries.forEach(entry => {
             if (entry.type !== "unknown") return;
@@ -1222,6 +1238,11 @@ document.addEventListener("DOMContentLoaded", async () => {
             nameInput.className = "unknown-ing-name";
             nameInput.value = entry.name;
             nameInput.setAttribute("aria-label", `Naziv namirnice za red: ${entry.raw}`);
+
+            // Padajući meni: slične namirnice ili sve namirnice iz spiska.
+            const select = document.createElement("select");
+            select.className = "unknown-ing-select";
+            select.setAttribute("aria-label", `Izaberi postojeću namirnicu iz spiska za ${entry.name}`);
 
             const input = document.createElement("input");
             input.type = "text";
@@ -1247,7 +1268,61 @@ document.addEventListener("DOMContentLoaded", async () => {
                 keepBtn.classList.toggle("is-active", !add);
                 input.disabled = !add;
                 nameInput.disabled = !add;
+                select.disabled = !add;
             };
+
+            const fillSelect = typed => {
+                const query = String(typed || "").trim() || entry.name;
+                const similar = similarNamirnice(query, list);
+                const similarNames = new Set(similar.map(item => item.name));
+
+                select.innerHTML = "";
+                const none = document.createElement("option");
+                none.value = "";
+                none.textContent = "Izaberi iz spiska…";
+                select.appendChild(none);
+
+                const addGroup = (label, items) => {
+                    if (!items.length) return;
+                    const group = document.createElement("optgroup");
+                    group.label = label;
+                    items.forEach(item => {
+                        const option = document.createElement("option");
+                        option.value = item.name;
+                        option.textContent = item.name;
+                        group.appendChild(option);
+                    });
+                    select.appendChild(group);
+                };
+
+                addGroup("Slični", similar);
+                addGroup("Svi sastojci", list.filter(item => !similarNames.has(item.name)));
+                select.value = entry.pickedName && list.some(item => item.name === entry.pickedName)
+                    ? entry.pickedName
+                    : "";
+            };
+
+            entry.pickedName = null;
+            fillSelect(entry.name);
+
+            nameInput.addEventListener("input", () => {
+                entry.pickedName = null;
+                fillSelect(nameInput.value);
+            });
+
+            select.addEventListener("change", () => {
+                const picked = list.find(item => item.name === select.value);
+                if (!picked) {
+                    entry.pickedName = null;
+                    return;
+                }
+                entry.pickedName = picked.name;
+                nameInput.value = picked.name;
+                if (!input.value.trim()) {
+                    input.placeholder = (picked.units || []).join(", ") || "npr. g, kom";
+                }
+                setState("add");
+            });
 
             addBtn.addEventListener("click", () => setState("add"));
             keepBtn.addEventListener("click", () => setState("keep"));
@@ -1258,10 +1333,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             input.disabled = true;
             nameInput.disabled = true;
+            select.disabled = true;
 
-            row.append(nameInput, input, actions);
+            row.append(nameInput, select, input, actions);
             entry.nameInput = nameInput;
             entry.input = input;
+            entry.select = select;
             entry.row = row;
             unknownIngList.appendChild(row);
         });
