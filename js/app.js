@@ -1221,6 +1221,23 @@ document.addEventListener("DOMContentLoaded", async () => {
         });
     }
 
+    // Azbučni red srpske latinice: a, b, c, č, ć, d, đ, e, f, g, h, i, j, k, l, m, n, o, p, r, s, š, t, u, v, z, ž.
+    const AZBUKA = "abcčćdđefghijklmnoprstuvzž";
+
+    function azbukaKey(name) {
+        return Array.from(String(name || "").toLowerCase()).map(char => {
+            const index = AZBUKA.indexOf(char);
+            return index === -1 ? `~${char}` : String(index).padStart(2, "0");
+        }).join("");
+    }
+
+    function azbucno(a, b) {
+        const keyA = azbukaKey(a.name);
+        const keyB = azbukaKey(b.name);
+        if (keyA !== keyB) return keyA < keyB ? -1 : 1;
+        return String(a.name || "").localeCompare(String(b.name || ""), "sr");
+    }
+
     function openUnknownDialog(entries) {
         pendingUnknownEntries = entries;
         unknownIngList.innerHTML = "";
@@ -1239,10 +1256,25 @@ document.addEventListener("DOMContentLoaded", async () => {
             nameInput.value = entry.name;
             nameInput.setAttribute("aria-label", `Naziv namirnice za red: ${entry.raw}`);
 
-            // Padajući meni: slične namirnice ili sve namirnice iz spiska.
-            const select = document.createElement("select");
-            select.className = "unknown-ing-select";
-            select.setAttribute("aria-label", `Izaberi postojeću namirnicu iz spiska za ${entry.name}`);
+            // Combo box: kucanjem se filtrira spisak namirnica (azbučni red).
+            const combo = document.createElement("div");
+            combo.className = "unknown-ing-combo";
+
+            const comboInput = document.createElement("input");
+            comboInput.type = "text";
+            comboInput.className = "unknown-ing-combo-input";
+            comboInput.placeholder = "Izaberi ili kucaj…";
+            comboInput.autocomplete = "off";
+            comboInput.setAttribute("role", "combobox");
+            comboInput.setAttribute("aria-expanded", "false");
+            comboInput.setAttribute("aria-label", `Pretraži ili izaberi postojeću namirnicu iz spiska za ${entry.name}`);
+
+            const comboList = document.createElement("div");
+            comboList.className = "unknown-ing-combo-list";
+            comboList.setAttribute("role", "listbox");
+            comboList.hidden = true;
+
+            combo.append(comboInput, comboList);
 
             const input = document.createElement("input");
             input.type = "text";
@@ -1260,6 +1292,12 @@ document.addEventListener("DOMContentLoaded", async () => {
             keepBtn.className = "unknown-ing-btn is-active";
             keepBtn.textContent = "Ostavi kako je";
 
+            const closeCombo = () => {
+                combo.classList.remove("is-open");
+                comboList.hidden = true;
+                comboInput.setAttribute("aria-expanded", "false");
+            };
+
             const setState = state => {
                 const add = state === "add";
                 row.dataset.state = state;
@@ -1268,60 +1306,108 @@ document.addEventListener("DOMContentLoaded", async () => {
                 keepBtn.classList.toggle("is-active", !add);
                 input.disabled = !add;
                 nameInput.disabled = !add;
-                select.disabled = !add;
+                comboInput.disabled = !add;
+                if (!add) closeCombo();
             };
 
-            const fillSelect = typed => {
-                const query = String(typed || "").trim() || entry.name;
-                const similar = similarNamirnice(query, list);
-                const similarNames = new Set(similar.map(item => item.name));
+            const pickItem = item => {
+                entry.pickedName = item.name;
+                comboInput.value = item.name;
+                nameInput.value = item.name;
+                if (!input.value.trim()) {
+                    input.placeholder = (item.units || []).join(", ") || "npr. g, kom";
+                }
+                setState("add");
+                closeCombo();
+            };
 
-                select.innerHTML = "";
-                const none = document.createElement("option");
-                none.value = "";
-                none.textContent = "Izaberi iz spiska…";
-                select.appendChild(none);
+            // Lista: bez teksta grupe „Slični“ + „Svi sastojci“; sa tekstom samo oni koji sadrže taj tekst.
+            const fillCombo = typed => {
+                const text = String(typed || "").trim();
+                const key = stripDiacriticsLower(text);
+                const sorted = list.slice().sort(azbucno);
+                let groups;
 
-                const addGroup = (label, items) => {
-                    if (!items.length) return;
-                    const group = document.createElement("optgroup");
-                    group.label = label;
-                    items.forEach(item => {
-                        const option = document.createElement("option");
-                        option.value = item.name;
+                if (key) {
+                    groups = [{
+                        label: "Sastojci",
+                        items: sorted.filter(item => stripDiacriticsLower(item.name).includes(key))
+                    }];
+                } else {
+                    const similar = similarNamirnice(nameInput.value || entry.name, list).slice().sort(azbucno);
+                    const similarNames = new Set(similar.map(item => item.name));
+                    groups = [
+                        { label: "Slični", items: similar },
+                        { label: "Svi sastojci", items: sorted.filter(item => !similarNames.has(item.name)) }
+                    ];
+                }
+
+                comboList.innerHTML = "";
+                let count = 0;
+
+                groups.forEach(group => {
+                    if (!group.items.length) return;
+                    const title = document.createElement("div");
+                    title.className = "unknown-ing-combo-group";
+                    title.textContent = group.label;
+                    comboList.appendChild(title);
+
+                    group.items.forEach(item => {
+                        const option = document.createElement("button");
+                        option.type = "button";
+                        option.className = "unknown-ing-combo-item";
                         option.textContent = item.name;
-                        group.appendChild(option);
+                        option.addEventListener("pointerdown", event => {
+                            event.preventDefault();
+                            pickItem(item);
+                        });
+                        option.addEventListener("keydown", event => {
+                            if (event.key === "Enter" || event.key === " ") {
+                                event.preventDefault();
+                                pickItem(item);
+                            }
+                        });
+                        comboList.appendChild(option);
+                        count++;
                     });
-                    select.appendChild(group);
-                };
+                });
 
-                addGroup("Slični", similar);
-                addGroup("Svi sastojci", list.filter(item => !similarNames.has(item.name)));
-                select.value = entry.pickedName && list.some(item => item.name === entry.pickedName)
-                    ? entry.pickedName
-                    : "";
+                if (!count) {
+                    const empty = document.createElement("div");
+                    empty.className = "unknown-ing-combo-empty";
+                    empty.textContent = "Nema sastojka u spisku.";
+                    comboList.appendChild(empty);
+                }
+            };
+
+            const openCombo = () => {
+                if (comboInput.disabled) return;
+                const typed = comboInput.value === entry.pickedName ? "" : comboInput.value;
+                fillCombo(typed);
+                combo.classList.add("is-open");
+                comboList.hidden = false;
+                comboInput.setAttribute("aria-expanded", "true");
             };
 
             entry.pickedName = null;
-            fillSelect(entry.name);
+
+            comboInput.addEventListener("focus", openCombo);
+            comboInput.addEventListener("click", openCombo);
+            comboInput.addEventListener("input", () => {
+                entry.pickedName = null;
+                openCombo();
+            });
+            comboInput.addEventListener("blur", closeCombo);
+            comboInput.addEventListener("keydown", event => {
+                if (event.key === "Escape" && !comboList.hidden) {
+                    event.stopPropagation();
+                    closeCombo();
+                }
+            });
 
             nameInput.addEventListener("input", () => {
                 entry.pickedName = null;
-                fillSelect(nameInput.value);
-            });
-
-            select.addEventListener("change", () => {
-                const picked = list.find(item => item.name === select.value);
-                if (!picked) {
-                    entry.pickedName = null;
-                    return;
-                }
-                entry.pickedName = picked.name;
-                nameInput.value = picked.name;
-                if (!input.value.trim()) {
-                    input.placeholder = (picked.units || []).join(", ") || "npr. g, kom";
-                }
-                setState("add");
+                if (!comboList.hidden && !comboInput.value.trim()) fillCombo("");
             });
 
             addBtn.addEventListener("click", () => setState("add"));
@@ -1333,12 +1419,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             input.disabled = true;
             nameInput.disabled = true;
-            select.disabled = true;
+            comboInput.disabled = true;
 
-            row.append(nameInput, select, input, actions);
+            row.append(nameInput, combo, input, actions);
             entry.nameInput = nameInput;
             entry.input = input;
-            entry.select = select;
+            entry.select = comboInput;
             entry.row = row;
             unknownIngList.appendChild(row);
         });
