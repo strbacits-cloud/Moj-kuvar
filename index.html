@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://lh3.googleusercontent.com" crossorigin>
     <link rel="preload" href="https://accounts.google.com/gsi/client" as="script">
     <link rel="dns-prefetch" href="https://drive.google.com">
-    <link rel="stylesheet" href="css/style.css?v=22">
+    <link rel="stylesheet" href="css/style.css?v=23">
     <link rel="stylesheet" href="css/zacini.css?v=9">
 </head>
 <body>
@@ -211,9 +211,15 @@
             <fieldset>
                 <legend>Sastojci</legend>
 
-                <label for="recipeIngredientsText">
-                    Sastojci (copy-paste, jedan po redu)
-                </label>
+                <div class="ingredients-label-row">
+                    <label for="recipeIngredientsText">
+                        Sastojci (copy-paste, jedan po redu)
+                    </label>
+                    <div class="ingredients-actions">
+                        <button type="button" id="openNamirnice" class="ingredients-tool-btn ingredients-tool-btn-secondary">Spisak namirnica</button>
+                        <button type="button" id="formatIngredients" class="ingredients-tool-btn">Uredi sastojke</button>
+                    </div>
+                </div>
                 <textarea id="recipeIngredientsText"
                           rows="8"
                           placeholder="800 g svinjskog filea&#10;2 glavice crnog luka&#10;3 čena belog luka&#10;so i biber po ukusu"></textarea>
@@ -307,14 +313,50 @@
 
     </section>
 
+
+    <!-- PROZOR: NEPOZNATI SASTOJCI -->
+    <div class="meta-modal" id="unknownIngModal" hidden>
+        <div class="meta-modal-backdrop" data-unknown-cancel></div>
+        <div class="meta-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="unknownIngTitle">
+            <div class="meta-modal-top">
+                <h3 id="unknownIngTitle">Nepoznati sastojci</h3>
+            </div>
+            <p class="modal-help">Ovi redovi nisu u spisku namirnica. Upiši jedinice mere i dodaj u spisak, ili ostavi kako je.</p>
+            <div class="unknown-ing-list" id="unknownIngList"></div>
+            <div class="meta-modal-footer">
+                <button type="button" class="meta-cancel-btn" data-unknown-cancel>Otkaži</button>
+                <button type="button" id="unknownIngApply">U redu</button>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- PROZOR: SPISAK NAMIRNICA -->
+    <div class="meta-modal" id="namirniceModal" hidden>
+        <div class="meta-modal-backdrop" data-namirnice-cancel></div>
+        <div class="meta-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="namirniceTitle">
+            <div class="meta-modal-top">
+                <h3 id="namirniceTitle">Spisak namirnica</h3>
+            </div>
+            <p class="modal-help">Jedna namirnica u redu: naziv, dvojna tačka, pa jedinice mere odvojene zarezom. Prva jedinica se koristi kad u redu nema jedinice.</p>
+            <textarea id="namirniceText" rows="14" spellcheck="false"
+                      placeholder="Brašno: g, kašika, šolja&#10;Jaje: kom&#10;Mleko: ml, dl, l"></textarea>
+            <p class="modal-help">Spisak se čuva u Google Drive-u, pa je isti na svim uređajima. Novi sastojci iz prozora „Nepoznati sastojci" dodaju se ovde automatski.</p>
+            <div class="meta-modal-footer">
+                <button type="button" class="meta-cancel-btn" data-namirnice-cancel>Otkaži</button>
+                <button type="button" id="namirniceSave">Sačuvaj spisak</button>
+            </div>
+        </div>
+    </div>
+
 </main>
 
 <footer>
     <p>Moj kuvar © 2026</p>
 </footer>
 
-<script src="js/db.js?v=27"></script>
-<script src="js/app.js?v=20"></script>
+<script src="js/db.js?v=28"></script>
+<script src="js/app.js?v=21"></script>
 <script>
     // Gost link (?gost=1) prenosi se i na drugu stranicu.
     if (new URLSearchParams(location.search).get("gost") === "1") {

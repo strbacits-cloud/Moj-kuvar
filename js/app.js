@@ -19,6 +19,14 @@ document.addEventListener("DOMContentLoaded", async () => {
     const editorCustomTagsContainer = document.getElementById("editorCustomTags");
 
     const ingredientsTextInput = document.getElementById("recipeIngredientsText");
+    const formatIngredientsButton = document.getElementById("formatIngredients");
+    const openNamirniceButton = document.getElementById("openNamirnice");
+    const unknownIngModal = document.getElementById("unknownIngModal");
+    const unknownIngList = document.getElementById("unknownIngList");
+    const unknownIngApply = document.getElementById("unknownIngApply");
+    const namirniceModal = document.getElementById("namirniceModal");
+    const namirniceTextInput = document.getElementById("namirniceText");
+    const namirniceSaveButton = document.getElementById("namirniceSave");
 
     const photoInput = document.getElementById("recipePhotos");
     const photoPreview = document.getElementById("photoPreview");
@@ -90,6 +98,14 @@ document.addEventListener("DOMContentLoaded", async () => {
         editorMainIngredientsContainer,
         editorCustomTagsContainer,
         ingredientsTextInput,
+        formatIngredientsButton,
+        openNamirniceButton,
+        unknownIngModal,
+        unknownIngList,
+        unknownIngApply,
+        namirniceModal,
+        namirniceTextInput,
+        namirniceSaveButton,
         photoInput,
         photoPreview,
         recipeList,
@@ -816,6 +832,520 @@ document.addEventListener("DOMContentLoaded", async () => {
         }
         return [];
     }
+
+    // ==========================================
+    // 10b. UREĐIVANJE SASTOJAKA (spisak namirnica + grupacije)
+    // ==========================================
+
+    const INGREDIENT_UNITS = new Set([
+        "g", "gr", "gram", "grama",
+        "kg", "kilogram", "kilograma",
+        "ml", "dl", "l", "lit", "litar", "litra", "litre", "litara",
+        "kom", "komad", "komada",
+        "kašika", "kašike", "kašiku",
+        "kašičica", "kašičice", "kašičicu",
+        "čen", "čena", "glavica", "glavice", "glavicu",
+        "šolja", "šolje", "šolju", "šoljica", "šoljice", "šoljicu",
+        "kesica", "kesice", "kesicu",
+        "pakovanje", "paketa", "paket", "paketić",
+        "konzerva", "konzerve", "konzervu",
+        "list", "lista", "listova", "prstohvat", "prstohvata",
+        "veza", "veze", "grančica", "grančice",
+        "kocka", "kocke", "kockicu",
+        "kriška", "kriške", "kriški",
+        "čaša", "čaše", "čašu", "čašica", "čašice",
+        "flašica", "flašice", "vrećica", "vrećice",
+        "kapljica", "kapljice", "žlica", "žlice"
+    ]);
+
+    const FREE_QUANTITY_WORDS = [
+        "po ukusu", "po želji", "prema ukusu", "po potrebi",
+        "koliko treba", "malo", "dosta", "dovoljno", "nešto"
+    ];
+
+    const INGREDIENT_NUMBER = "\\d+(?:[.,]\\d+)?(?:\\/\\d+)?(?:[-–]\\d+(?:[.,]\\d+)?)?";
+
+    // Početni spisak namirnica (koristi se dok na Drive-u nema sačuvanog spiska).
+    const DEFAULT_NAMIRNICE = [
+        { name: "Brašno", units: ["g", "kašika", "šolja"] },
+        { name: "Jaje", units: ["kom"] },
+        { name: "Mleko", units: ["ml", "dl", "l"] },
+        { name: "Voda", units: ["ml", "dl", "l", "čaša"] },
+        { name: "So", units: ["g", "kašičica", "prstohvat"] },
+        { name: "Šećer", units: ["g", "kašika", "kesica"] },
+        { name: "Ulje", units: ["ml", "dl", "kašika"] },
+        { name: "Maslac", units: ["g", "kašika"] },
+        { name: "Margarin", units: ["g", "kašika"] },
+        { name: "Kvasac", units: ["g", "kesica"] },
+        { name: "Prah za pecivo", units: ["g", "kesica"] },
+        { name: "Soda bikarbona", units: ["g", "kašičica"] },
+        { name: "Vanilin šećer", units: ["kom", "kesica"] },
+        { name: "Cimet", units: ["kašičica", "prstohvat"] },
+        { name: "Crni luk", units: ["kom", "kg", "g"] },
+        { name: "Beli luk", units: ["čen", "kom", "veza"] },
+        { name: "Šargarepa", units: ["kom", "kg", "g"] },
+        { name: "Krompir", units: ["kg", "g", "kom"] },
+        { name: "Paradajz", units: ["kom", "kg", "g"] },
+        { name: "Paprika", units: ["kom", "kašičica", "g"] },
+        { name: "Aleva paprika", units: ["kašičica", "g"] },
+        { name: "Biber", units: ["g", "kašičica", "prstohvat"] },
+        { name: "Jabuka", units: ["kom", "kg"] },
+        { name: "Banana", units: ["kom", "kg"] },
+        { name: "Limun", units: ["kom", "kašika"] },
+        { name: "Pomorandža", units: ["kom", "kg"] },
+        { name: "Piletina", units: ["kg", "g"] },
+        { name: "Svinjetina", units: ["kg", "g"] },
+        { name: "Junetina", units: ["kg", "g"] },
+        { name: "Mleveno meso", units: ["kg", "g"] },
+        { name: "Slanina", units: ["g", "kg", "kriška"] },
+        { name: "Šunka", units: ["g", "kriška"] },
+        { name: "Sir", units: ["g", "kg", "kriška"] },
+        { name: "Pavlaka", units: ["ml", "dl", "kašika", "kesica"] },
+        { name: "Jogurt", units: ["ml", "dl", "čaša"] },
+        { name: "Kiselo mleko", units: ["ml", "dl", "čaša"] },
+        { name: "Testenina", units: ["g", "pakovanje"] },
+        { name: "Pirinač", units: ["g", "šolja"] },
+        { name: "Griz", units: ["g", "kašika"] },
+        { name: "Ovsene pahuljice", units: ["g", "kašika", "šolja"] },
+        { name: "Med", units: ["g", "kašika"] },
+        { name: "Kakao", units: ["g", "kašika"] },
+        { name: "Čokolada", units: ["g", "kocka"] },
+        { name: "Senf", units: ["kašičica", "kašika"] },
+        { name: "Kečap", units: ["ml", "kašika"] },
+        { name: "Sirće", units: ["ml", "dl", "kašika"] },
+        { name: "Majonez", units: ["g", "kašika"] },
+        { name: "Peršun", units: ["veza", "kašika", "grančica"] },
+        { name: "Bosiljak", units: ["kašičica", "list"] },
+        { name: "Lovorov list", units: ["list", "kom"] },
+        { name: "Ruzmarin", units: ["grančica", "kašičica"] },
+        { name: "Origano", units: ["kašičica", "prstohvat"] },
+        { name: "Vegeta", units: ["kašičica", "g"] },
+        { name: "Đumbir", units: ["g", "kašičica"] },
+        { name: "Kikiriki puter", units: ["g", "kašika"] }
+    ];
+
+    function capitalizeFirst(text) {
+        const trimmed = String(text || "").trim();
+        return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : "";
+    }
+
+    let unitCanonicalMap = null;
+
+    // Vraća zvanični zapis jedinice iz spiska ("kasika" -> "kašika", "G" -> "g").
+    function unitCanonical(word) {
+        if (!unitCanonicalMap) {
+            unitCanonicalMap = new Map();
+            INGREDIENT_UNITS.forEach(unit => {
+                const key = stripDiacriticsLower(unit);
+                if (!unitCanonicalMap.has(key)) unitCanonicalMap.set(key, unit);
+            });
+        }
+        return unitCanonicalMap.get(stripDiacriticsLower(word)) || "";
+    }
+
+    function normalizeUnitWord(word) {
+        const clean = String(word || "").trim().toLowerCase().replace(/\.+$/, "");
+        if (!clean) return "";
+        if (clean === "gr") return "g";
+        return unitCanonical(clean) || clean;
+    }
+
+    function isIngredientUnit(word) {
+        return INGREDIENT_UNITS.has(normalizeUnitWord(word));
+    }
+
+    // Vraća broj i eventualnu jedinicu spojenu s brojem ("400g" -> 400, g).
+    function parseIngredientNumber(token) {
+        const pure = new RegExp("^" + INGREDIENT_NUMBER + "$");
+        if (pure.test(token)) return { number: token, attachedUnit: null };
+        const attached = new RegExp("^(" + INGREDIENT_NUMBER + ")([A-Za-zŠĐČĆŽšđčćž.]+)$");
+        const match = token.match(attached);
+        if (match) return { number: match[1], attachedUnit: match[2] };
+        return null;
+    }
+
+    // Mala slova bez kvačica: "Šećer" -> "secer".
+    function stripDiacriticsLower(text) {
+        return String(text || "").toLowerCase()
+            .replace(/š/g, "s")
+            .replace(/đ/g, "d")
+            .replace(/[čć]/g, "c")
+            .replace(/ž/g, "z");
+    }
+
+    // Koren reči bez nastavka: "brašno"/"brašna" -> "brasn", "jaje"/"jaja" -> "jaj".
+    function wordStem(word) {
+        let stem = stripDiacriticsLower(word).replace(/[^a-z0-9]/g, "");
+        while (stem.length > 3 && /[aeiou]$/.test(stem)) stem = stem.slice(0, -1);
+        return stem;
+    }
+
+    function wordsMatch(lineWord, nameWord) {
+        const a = wordStem(lineWord);
+        const b = wordStem(nameWord);
+        if (!a || !b) return false;
+        if (a === b) return true;
+        // Kratki nastavci: "crni" -> "crn" se poklapa sa "crnog" (crn + og).
+        if (Math.min(a.length, b.length) < 3) return false;
+        const [shorter, longer] = a.length <= b.length ? [a, b] : [b, a];
+        return longer.startsWith(shorter) && longer.length - shorter.length <= 2;
+    }
+
+    function parseNamirniceText(text) {
+        const list = [];
+        String(text || "").split(/\r?\n/).forEach(line => {
+            const raw = line.trim();
+            if (!raw) return;
+            const colon = raw.indexOf(":");
+            const name = (colon === -1 ? raw : raw.slice(0, colon)).trim();
+            if (!name) return;
+            const units = (colon === -1 ? "" : raw.slice(colon + 1))
+                .split(/[,;]/)
+                .map(unit => normalizeUnitWord(unit.trim()))
+                .filter(Boolean);
+            list.push({ name, units });
+        });
+        return list;
+    }
+
+    function formatNamirniceText(list) {
+        return (list || [])
+            .map(item => (item.units && item.units.length ? `${item.name}: ${item.units.join(", ")}` : item.name))
+            .join("\n");
+    }
+
+    function namirniceList() {
+        const stored = typeof getNamirnice === "function" ? getNamirnice() : [];
+        if (stored.length) return stored.map(item => ({ name: item.name, units: [...(item.units || [])] }));
+        return DEFAULT_NAMIRNICE.map(item => ({ name: item.name, units: [...item.units] }));
+    }
+
+    function namirnicaFirstUnit(item) {
+        const unit = item && Array.isArray(item.units) && item.units[0] ? normalizeUnitWord(item.units[0]) : "";
+        return unit || "kom";
+    }
+
+    // Traži namirnicu iz spiska u redu; prednost ima duži naziv.
+    function findNamirnicaMatch(words, list) {
+        let best = null;
+        list.forEach(item => {
+            const nameWords = String(item.name || "").split(/\s+/).filter(Boolean);
+            if (!nameWords.length) return;
+            for (let i = 0; i + nameWords.length <= words.length; i++) {
+                let ok = true;
+                for (let j = 0; j < nameWords.length; j++) {
+                    if (!wordsMatch(words[i + j], nameWords[j])) { ok = false; break; }
+                }
+                if (ok && (!best || nameWords.length > best.length)) {
+                    best = { item, start: i, length: nameWords.length };
+                }
+            }
+        });
+        return best;
+    }
+
+    // Traži broj i jedinicu u rečima. Vraća null ako je broj spojen s nepoznatom reči ("2x").
+    function parseQuantityFromWords(words, defaultUnit) {
+        let numberIndex = -1;
+        let parsedNumber = null;
+        for (let i = 0; i < words.length; i++) {
+            const parsed = parseIngredientNumber(words[i]);
+            if (parsed) {
+                numberIndex = i;
+                parsedNumber = parsed;
+                break;
+            }
+        }
+        if (numberIndex === -1) return { number: null, unit: "", rest: words.slice(), quantityText: "" };
+
+        let unit = defaultUnit;
+        let unitIndex = -1;
+        if (parsedNumber.attachedUnit) {
+            if (!isIngredientUnit(parsedNumber.attachedUnit)) return null;
+            unit = normalizeUnitWord(parsedNumber.attachedUnit);
+        } else if (words[numberIndex + 1] && isIngredientUnit(words[numberIndex + 1])) {
+            unit = normalizeUnitWord(words[numberIndex + 1]);
+            unitIndex = numberIndex + 1;
+        }
+
+        const rest = words.filter((_, index) => index !== numberIndex && index !== unitIndex);
+        return { number: parsedNumber.number, unit, rest, quantityText: `${parsedNumber.number} ${unit}` };
+    }
+
+    function findFreeQuantity(words) {
+        const joined = stripDiacriticsLower(words.join(" "));
+        return FREE_QUANTITY_WORDS.find(word => joined === word || joined.startsWith(word + " ")) || "";
+    }
+
+    function isFreeQuantityExact(words) {
+        const joined = stripDiacriticsLower(words.join(" "));
+        return FREE_QUANTITY_WORDS.includes(joined);
+    }
+
+    // Vraća { type: "text", text } | { type: "unknown", raw, name } | { type: "empty" }.
+    // isFirstAfterEmpty označava prvi red posle praznog reda (kandidat za naslov grupe).
+    function formatIngredientLine(rawLine, list, isFirstAfterEmpty) {
+        const line = String(rawLine || "").replace(/\u00a0/g, " ").trim();
+        if (!line) return { type: "empty" };
+
+        const clean = line.replace(/^[-–—•*·]+\s*/, "").replace(/^\d+[.)]\s+/, "").trim();
+        if (!clean) return { type: "empty" };
+
+        const words = clean.split(/\s+/);
+        const match = findNamirnicaMatch(words, list);
+
+        if (match) {
+            const name = capitalizeFirst(match.item.name);
+            const restWords = words.filter((_, i) => i < match.start || i >= match.start + match.length);
+            if (!restWords.length) return { type: "text", text: name };
+
+            const qty = parseQuantityFromWords(restWords, namirnicaFirstUnit(match.item));
+            if (qty && qty.number !== null && !qty.rest.length) {
+                return { type: "text", text: `${name} - ${qty.quantityText}` };
+            }
+            if (qty && qty.number === null && isFreeQuantityExact(qty.rest)) {
+                return { type: "text", text: `${name} ${qty.rest.join(" ").toLowerCase()}` };
+            }
+            // Ostalo (npr. "so i biber po ukusu") ostaje kako je.
+            return { type: "text", text: capitalizeFirst(clean) };
+        }
+
+        const hasNumber = words.some(word => parseIngredientNumber(word));
+
+        // Naslov grupacije: prvi red posle praznog reda, bez broja.
+        if (isFirstAfterEmpty && !hasNumber) {
+            return { type: "text", text: capitalizeFirst(clean) };
+        }
+
+        if (findFreeQuantity(words)) {
+            return { type: "text", text: capitalizeFirst(clean) };
+        }
+
+        // Nepoznata namirnica: naziv bez broja i jedinice.
+        let nameWords = words.slice();
+        const qty = parseQuantityFromWords(words, "kom");
+        if (qty && qty.number !== null) nameWords = qty.rest;
+        const unknownName = capitalizeFirst(nameWords.join(" ") || clean);
+        return { type: "unknown", raw: clean, name: unknownName };
+    }
+
+    function formatUnknownRow(entry, item) {
+        const name = capitalizeFirst(item.name);
+        const words = String(entry.raw || "").split(/\s+/).filter(Boolean);
+        const qty = parseQuantityFromWords(words, namirnicaFirstUnit(item));
+        if (qty && qty.number !== null) return `${name} - ${qty.quantityText}`;
+        if (isFreeQuantityExact(words)) return `${name} ${words.join(" ").toLowerCase()}`;
+        return name;
+    }
+
+    let pendingUnknownEntries = null;
+
+    function openUnknownDialog(entries) {
+        pendingUnknownEntries = entries;
+        unknownIngList.innerHTML = "";
+
+        entries.forEach(entry => {
+            if (entry.type !== "unknown") return;
+
+            const row = document.createElement("div");
+            row.className = "unknown-ing-row";
+            row.dataset.state = "add";
+
+            const nameEl = document.createElement("span");
+            nameEl.className = "unknown-ing-name";
+            nameEl.textContent = entry.name;
+
+            const input = document.createElement("input");
+            input.type = "text";
+            input.className = "unknown-ing-units";
+            input.placeholder = "npr. g, kom";
+            input.setAttribute("aria-label", `Jedinice mere za ${entry.name}`);
+
+            const addBtn = document.createElement("button");
+            addBtn.type = "button";
+            addBtn.className = "unknown-ing-btn is-active";
+            addBtn.textContent = "Dodaj u spisak";
+
+            const keepBtn = document.createElement("button");
+            keepBtn.type = "button";
+            keepBtn.className = "unknown-ing-btn";
+            keepBtn.textContent = "Ostavi kako je";
+
+            const setState = state => {
+                const add = state === "add";
+                row.dataset.state = state;
+                row.classList.toggle("is-kept", !add);
+                addBtn.classList.toggle("is-active", add);
+                keepBtn.classList.toggle("is-active", !add);
+                input.disabled = !add;
+            };
+
+            addBtn.addEventListener("click", () => setState("add"));
+            keepBtn.addEventListener("click", () => setState("keep"));
+
+            const actions = document.createElement("div");
+            actions.className = "unknown-ing-actions";
+            actions.append(addBtn, keepBtn);
+
+            row.append(nameEl, input, actions);
+            entry.input = input;
+            entry.row = row;
+            unknownIngList.appendChild(row);
+        });
+
+        unknownIngModal.hidden = false;
+        document.body.style.overflow = "hidden";
+        const firstInput = unknownIngList.querySelector("input");
+        if (firstInput) firstInput.focus();
+    }
+
+    function closeUnknownDialog() {
+        unknownIngModal.hidden = true;
+        document.body.style.overflow = "";
+        pendingUnknownEntries = null;
+    }
+
+    function formatIngredientsInEditor() {
+        if (guestMode) return;
+
+        const raw = ingredientsTextInput.value;
+        if (!raw.trim()) return;
+
+        const list = namirniceList();
+        const entries = [];
+        let prevEmpty = true;
+
+        raw.split(/\r?\n/).forEach(rawLine => {
+            const result = formatIngredientLine(rawLine, list, prevEmpty);
+            if (result.type === "empty") {
+                if (entries.length && entries[entries.length - 1].type !== "empty") {
+                    entries.push({ type: "empty" });
+                }
+                prevEmpty = true;
+                return;
+            }
+            entries.push(result);
+            prevEmpty = false;
+        });
+
+        while (entries.length && entries[entries.length - 1].type === "empty") entries.pop();
+        if (!entries.length) return;
+
+        if (entries.some(entry => entry.type === "unknown")) {
+            openUnknownDialog(entries);
+            return;
+        }
+
+        ingredientsTextInput.value = entries.map(entry => (entry.type === "empty" ? "" : entry.text)).join("\n");
+        showToast("Sastojci su uređeni.", "success");
+    }
+
+    openNamirniceButton.addEventListener("click", () => {
+        if (guestMode) return;
+        namirniceTextInput.value = formatNamirniceText(namirniceList());
+        namirniceModal.hidden = false;
+        document.body.style.overflow = "hidden";
+        namirniceTextInput.focus();
+    });
+
+    function closeNamirniceDialog() {
+        namirniceModal.hidden = true;
+        document.body.style.overflow = "";
+    }
+
+    formatIngredientsButton.addEventListener("click", formatIngredientsInEditor);
+
+    namirniceSaveButton.addEventListener("click", async () => {
+        if (guestMode) return;
+        const list = parseNamirniceText(namirniceTextInput.value);
+        namirniceSaveButton.disabled = true;
+
+        try {
+            await saveNamirnice(list);
+            closeNamirniceDialog();
+            showToast("Spisak namirnica je sačuvan.", "success");
+        } catch (error) {
+            console.error("Spisak namirnica nije sačuvan:", error);
+            showToast(error.message || "Spisak namirnica nije sačuvan.", "error");
+        } finally {
+            namirniceSaveButton.disabled = false;
+        }
+    });
+
+    unknownIngApply.addEventListener("click", async () => {
+        if (!pendingUnknownEntries) {
+            closeUnknownDialog();
+            return;
+        }
+
+        const list = namirniceList();
+        const added = [];
+        const lines = [];
+
+        pendingUnknownEntries.forEach(entry => {
+            if (entry.type === "empty") {
+                lines.push("");
+                return;
+            }
+            if (entry.type === "text") {
+                lines.push(entry.text);
+                return;
+            }
+
+            const state = entry.row ? entry.row.dataset.state : "add";
+            if (state !== "add") {
+                lines.push(entry.raw);
+                return;
+            }
+
+            const name = capitalizeFirst(entry.name);
+            const units = String(entry.input ? entry.input.value : "")
+                .split(/[,;]/)
+                .map(unit => normalizeUnitWord(unit))
+                .filter(Boolean);
+
+            const existing = list.find(item => stripDiacriticsLower(item.name) === stripDiacriticsLower(name));
+            let item = existing;
+            if (existing) {
+                units.forEach(unit => {
+                    if (!existing.units.includes(unit)) existing.units.push(unit);
+                });
+            } else {
+                item = { name, units };
+                list.push(item);
+            }
+            if (!added.some(x => x.name.toLowerCase() === item.name.toLowerCase())) added.push(item);
+
+            lines.push(formatUnknownRow(entry, item));
+        });
+
+        while (lines.length && lines[lines.length - 1] === "") lines.pop();
+        ingredientsTextInput.value = lines.join("\n");
+
+        try {
+            if (added.length) await saveNamirnice(list);
+        } catch (error) {
+            console.error("Spisak namirnica nije sačuvan:", error);
+            showToast("Spisak namirnica nije sačuvan na Drive-u. Osveži stranu (Ctrl + F5).", "error");
+        }
+
+        closeUnknownDialog();
+        showToast("Sastojci su uređeni.", "success");
+    });
+
+    unknownIngModal.addEventListener("click", event => {
+        if (event.target.closest("[data-unknown-cancel]")) closeUnknownDialog();
+    });
+
+    namirniceModal.addEventListener("click", event => {
+        if (event.target.closest("[data-namirnice-cancel]")) closeNamirniceDialog();
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key !== "Escape") return;
+        if (!namirniceModal.hidden) closeNamirniceDialog();
+        if (!unknownIngModal.hidden) closeUnknownDialog();
+    });
 
     function createFilterOption(labelText, count, checked, onChange, id = "") {
         const label = document.createElement("label");

@@ -27,7 +27,7 @@ const mediaUrlCache = new Map();
 // Jedan upit daje male sličice za sve kartice, bez skidanja velikih slika.
 const mediaIndex = new Map();
 let mediaIndexPromise = null;
-let store = { meta: null, recipes: [], zacini: null, saveti: null };
+let store = { meta: null, recipes: [], zacini: null, saveti: null, namirnice: [] };
 
 // ==========================================
 // GOOGLE PRIJAVA
@@ -339,7 +339,8 @@ function applyStoreData(data) {
         meta: data.meta && typeof data.meta === "object" ? data.meta : null,
         recipes: Array.isArray(data.recipes) ? data.recipes : [],
         zacini: normalizeZacini(data.zacini),
-        saveti: normalizeZacini(data.saveti)
+        saveti: normalizeZacini(data.saveti),
+        namirnice: normalizeNamirnice(data.namirnice)
     };
     return store;
 }
@@ -403,7 +404,7 @@ async function openDatabase() {
     if (!existing) {
         dataFileId = null;
         forgetDataFileId();
-        store = { meta: null, recipes: [], zacini: null, saveti: null };
+        store = { meta: null, recipes: [], zacini: null, saveti: null, namirnice: [] };
         return store;
     }
 
@@ -518,6 +519,56 @@ function saveMetaToStore(meta) {
 
     metaSaveQueue = metaSaveQueue.catch(() => {}).then(() => persistStore());
     return metaSaveQueue;
+}
+
+// ==========================================
+// SPISAK NAMIRNICA (za dugme „Uredi sastojke")
+// ==========================================
+// Struktura: [ { name: "Brašno", units: ["g", "kašika"] }, ... ]
+// U prozoru se unosi kao tekst ("Brašno: g, kašika"), a čuva kao tabela.
+
+function normalizeNamirnice(raw) {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const list = [];
+
+    raw.forEach(item => {
+        if (!item || typeof item !== "object") return;
+        const name = String(item.name || "").trim();
+        if (!name) return;
+        const key = name.toLowerCase();
+        if (seen.has(key)) return;
+        seen.add(key);
+
+        const units = [];
+        const unitSeen = new Set();
+        (Array.isArray(item.units) ? item.units : []).forEach(unit => {
+            const clean = String(unit || "").trim().toLowerCase();
+            if (!clean || unitSeen.has(clean)) return;
+            unitSeen.add(clean);
+            units.push(clean);
+        });
+
+        list.push({ name, units });
+    });
+
+    return list;
+}
+
+function getNamirnice() {
+    return Array.isArray(store.namirnice) ? store.namirnice : [];
+}
+
+let namirniceSaveQueue = Promise.resolve();
+
+function saveNamirnice(namirnice) {
+    if (GUEST_MODE) {
+        return Promise.reject(new Error("Ovaj link je samo za gledanje."));
+    }
+
+    store.namirnice = normalizeNamirnice(namirnice);
+    namirniceSaveQueue = namirniceSaveQueue.catch(() => {}).then(() => persistStore());
+    return namirniceSaveQueue;
 }
 
 // ==========================================
