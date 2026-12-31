@@ -1112,6 +1112,7 @@ document.addEventListener("DOMContentLoaded", async () => {
 
         let clean = line.replace(/^[-–—•*·]+\s*/, "").replace(/^\d+[.)]\s+/, "").trim();
         if (!clean) return { type: "empty" };
+        const rawText = clean;
 
         // "Opciono:" na početku ili "- Opciono" na kraju reda -> opcija se pamti i piše na kraju.
         let optional = false;
@@ -1178,7 +1179,7 @@ document.addEventListener("DOMContentLoaded", async () => {
         if (qty && qty.number !== null) nameWords = qty.rest;
         const unknownName = capitalizeFirst(nameWords.join(" ") || coreText || clean);
         const quantity = qty && qty.number !== null ? { number: qty.number, unit: qty.unit, explicit: qty.explicit } : null;
-        return { type: "unknown", raw: clean, name: unknownName, note, quantity, optional };
+        return { type: "unknown", raw: rawText, name: unknownName, note, quantity, optional };
     }
 
     function formatUnknownRow(entry, item) {
@@ -1205,8 +1206,8 @@ document.addEventListener("DOMContentLoaded", async () => {
             if (entry.type !== "unknown") return;
 
             const row = document.createElement("div");
-            row.className = "unknown-ing-row";
-            row.dataset.state = "add";
+            row.className = "unknown-ing-row is-kept";
+            row.dataset.state = "keep";
 
             const nameInput = document.createElement("input");
             nameInput.type = "text";
@@ -1222,12 +1223,12 @@ document.addEventListener("DOMContentLoaded", async () => {
 
             const addBtn = document.createElement("button");
             addBtn.type = "button";
-            addBtn.className = "unknown-ing-btn is-active";
+            addBtn.className = "unknown-ing-btn";
             addBtn.textContent = "Dodaj u spisak";
 
             const keepBtn = document.createElement("button");
             keepBtn.type = "button";
-            keepBtn.className = "unknown-ing-btn";
+            keepBtn.className = "unknown-ing-btn is-active";
             keepBtn.textContent = "Ostavi kako je";
 
             const setState = state => {
@@ -1246,6 +1247,9 @@ document.addEventListener("DOMContentLoaded", async () => {
             const actions = document.createElement("div");
             actions.className = "unknown-ing-actions";
             actions.append(addBtn, keepBtn);
+
+            input.disabled = true;
+            nameInput.disabled = true;
 
             row.append(nameInput, input, actions);
             entry.nameInput = nameInput;
@@ -1353,7 +1357,7 @@ document.addEventListener("DOMContentLoaded", async () => {
                 return;
             }
 
-            const state = entry.row ? entry.row.dataset.state : "add";
+            const state = entry.row ? entry.row.dataset.state : "keep";
             if (state !== "add") {
                 lines.push(entry.raw);
                 return;
